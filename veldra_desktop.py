@@ -62,6 +62,11 @@ from PySide6.QtWidgets import QApplication, QFileDialog, QMainWindow, QWidget  #
 APP_TITLE = "Veldra Upload"
 MIN_WIDTH, MIN_HEIGHT = 1100, 700
 
+# Fiche TMDB par défaut : le site la cherche lui-même (affiche, résumé), pour
+# qu'aucun torrent n'arrive sur le site sans fiche. « Pas de fiche » reste
+# possible dans les réglages de l'analyse.
+DEFAULT_TMDB_MODE = "site"
+
 VISIBILITY_LABELS = {"all": "Tous", "private": "Privés uniquement", "public": "Publics uniquement"}
 SEED_MODES = {"rapide": "Rapide (échantillon)", "complet": "Complète (toutes les pièces)",
               "fichiers": "Tailles seulement", "off": "Aucune"}
@@ -204,7 +209,10 @@ class Backend(QObject):
         if "seed_mode" not in p and p.get("seed_label"):
             p["seed_mode"] = next((k for k, v in SEED_MODES.items() if v == p["seed_label"]), "rapide")
         if "tmdb_mode" not in p and p.get("tmdb_label"):
-            p["tmdb_mode"] = next((k for k, v in core.tmdb.MODE_LABELS.items() if v == p["tmdb_label"]), "off")
+            mode = next((k for k, v in core.tmdb.MODE_LABELS.items() if v == p["tmdb_label"]), "off")
+            # « Pas de fiche » était le réglage par défaut de la 1.x, pas un
+            # choix : la 2.0 demande la fiche au site (voir DEFAULT_TMDB_MODE).
+            p["tmdb_mode"] = DEFAULT_TMDB_MODE if mode == "off" else mode
         if "visibility" not in p and p.get("visibility_label"):
             p["visibility"] = next((k for k, v in VISIBILITY_LABELS.items() if v == p["visibility_label"]), "all")
 
@@ -254,7 +262,7 @@ class Backend(QObject):
             "csv": p.get("csv") or "",
             "seed_mode": seed_mode if seed_mode in SEED_MODES else "rapide",
             "seed_modes": SEED_MODES,
-            "tmdb_mode": p.get("tmdb_mode") or self.config.tmdb_mode or "off",
+            "tmdb_mode": p.get("tmdb_mode") or ("own" if self.config.tmdb_mode == "own" else DEFAULT_TMDB_MODE),
             "tmdb_modes": core.tmdb.MODE_LABELS,
             "tmdb_remember": bool(p.get("remember_tmdb")),
             "has_tmdb_key": bool(prefs_store.load_secret("tmdb_key")) if p.get("remember_tmdb") else False,
@@ -646,8 +654,8 @@ class Backend(QObject):
         except core.seed.SeedError as exc:
             self.emit("alert", title="Vérification du seed", message=str(exc))
             return
-        mode = str(options.get("tmdb_mode") or "off")
-        self.config.tmdb_mode = mode if mode in core.tmdb.MODE_LABELS else "off"
+        mode = str(options.get("tmdb_mode") or DEFAULT_TMDB_MODE)
+        self.config.tmdb_mode = mode if mode in core.tmdb.MODE_LABELS else DEFAULT_TMDB_MODE
         tmdb_client = None
         if self.config.tmdb_mode == "own":
             key = str(options.get("tmdb_key") or "").strip()

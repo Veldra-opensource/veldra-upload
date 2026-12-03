@@ -252,6 +252,7 @@ class BackendTests(unittest.TestCase):
         self.assertTrue(state["places"])
         self.assertIn("rapide", state["seed_modes"])
         self.assertFalse(state["has_saved_token"])
+        self.assertEqual(state["tmdb_mode"], "site")
 
     def test_scan_edit_and_publish_refused_offline(self) -> None:
         backend, events = self.make_backend()
@@ -288,7 +289,8 @@ class BackendTests(unittest.TestCase):
         try:
             backend, _ = self.make_backend()
             state = json.loads(backend.initialState())
-            self.assertEqual((state["seed_mode"], state["tmdb_mode"], state["visibility"]), ("fichiers", "off", "private"))
+            # « Pas de fiche » était le défaut de la 1.x : la 2.0 passe à « le site interroge TMDB ».
+            self.assertEqual((state["seed_mode"], state["tmdb_mode"], state["visibility"]), ("fichiers", "site", "private"))
         finally:
             veldra_prefs.save_preferences({})
 
