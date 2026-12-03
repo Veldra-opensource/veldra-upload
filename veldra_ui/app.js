@@ -881,6 +881,7 @@ function menuAction(action) {
 }
 
 function openSiteWindow() {
+    send("retrySiteSession");
     ui.siteWindow = true;
     $("#sitewin").hidden = false;
     $("#task-site").classList.add("is-on");

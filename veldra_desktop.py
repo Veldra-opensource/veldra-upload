@@ -423,6 +423,21 @@ class Backend(QObject):
             target=self._site_code_worker, args=(self.config.base_url, self.config.token), daemon=True,
         ).start()
 
+    @Slot()
+    def retrySiteSession(self) -> None:  # noqa: N802
+        """Ouverture de la fenêtre « Site » : nouvelle tentative si besoin.
+
+        Utile quand le droit « ouvrir le site » a été accordé au jeton après
+        la connexion du logiciel : pas besoin de se reconnecter.
+        """
+        if not self.connected or self.site_session == "connecte":
+            return
+        if time.monotonic() - getattr(self, "_site_retry_at", 0.0) < 5:
+            return
+        self._site_retry_at = time.monotonic()
+        self.site_open_tried = False
+        self._open_site_session()
+
     def _site_code_worker(self, site: str, token: str) -> None:
         try:
             code = applogin.site_session_code(site, token, self.config.timeout_seconds)
@@ -1241,6 +1256,8 @@ class Backend(QObject):
             self.log(f"Site non connecté automatiquement : {message}", "warn")
             if reason == "scope":
                 self.emit("site_scope_missing", message=message)
+            else:
+                self.emit("toast", message=f"Le site n'a pas pu être connecté : {message}", level="warn")
         elif kind == "autologin_failed":
             self.emit("autologin", state="error", message=str(payload))
         elif kind == "publish_progress":
