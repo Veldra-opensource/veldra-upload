@@ -236,6 +236,18 @@ class BackendTests(unittest.TestCase):
 
         self.assertIn("error", json.loads(backend.publishPrepare()))
 
+    def test_preferences_of_version_1_are_migrated(self) -> None:
+        import veldra_prefs
+
+        veldra_prefs.save_preferences({"seed_label": "Tailles seulement", "tmdb_label": "Pas de fiche TMDB",
+                                       "visibility_label": "Privés uniquement"})
+        try:
+            backend, _ = self.make_backend()
+            state = json.loads(backend.initialState())
+            self.assertEqual((state["seed_mode"], state["tmdb_mode"], state["visibility"]), ("fichiers", "off", "private"))
+        finally:
+            veldra_prefs.save_preferences({})
+
     def test_pref_whitelist(self) -> None:
         backend, _ = self.make_backend()
         backend.setPref("fullscreen_on_start", "true")

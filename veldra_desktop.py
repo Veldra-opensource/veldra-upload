@@ -158,6 +158,7 @@ class Backend(QObject):
         self.config = load_config()
         self.queue: "queue.Queue[tuple[str, Any]]" = queue.Queue()
         self.prefs = prefs_store.load_preferences()
+        self._migrate_prefs()
         self.manual: dict[str, dict[str, str]] = dict(self.prefs.get("manual") or {})
         learned = [r for r in self.prefs.get("attribute_rules") or [] if isinstance(r, dict)]
         self.config.attribute_rules = learned + list(self.config.attribute_rules)
@@ -192,6 +193,16 @@ class Backend(QObject):
         self.timer.start(60)
 
     # ------------------------------------------------------------ utilitaires
+
+    def _migrate_prefs(self) -> None:
+        """Préférences de la 1.x : libellés affichés → codes."""
+        p = self.prefs
+        if "seed_mode" not in p and p.get("seed_label"):
+            p["seed_mode"] = next((k for k, v in SEED_MODES.items() if v == p["seed_label"]), "rapide")
+        if "tmdb_mode" not in p and p.get("tmdb_label"):
+            p["tmdb_mode"] = next((k for k, v in core.tmdb.MODE_LABELS.items() if v == p["tmdb_label"]), "off")
+        if "visibility" not in p and p.get("visibility_label"):
+            p["visibility"] = next((k for k, v in VISIBILITY_LABELS.items() if v == p["visibility_label"]), "all")
 
     def emit(self, kind: str, **data: Any) -> None:
         self.event.emit(json.dumps({"type": kind, **data}, ensure_ascii=False, default=str))
