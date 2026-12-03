@@ -1064,6 +1064,9 @@ function onEvent(e) {
         if (e.state !== "connecte" && ui.autoState === "idle") ui.autoDeclined = false;
         renderAuto();
         break;
+    case "site_scope_missing":
+        toast("Le site n'a pas pu être connecté avec ce jeton. Sur le site, dans Paramètres › Accès, cliquez sur « Autoriser l'ouverture du site » pour ce jeton, ou utilisez la connexion automatique.", "warn", [], 12000);
+        break;
     case "site_changed": ui.site = e.site; S.site = e.site; $("#sitewin-title").textContent = `Site Veldra : ${hostOf(e.site)}`; toast(`Site : ${e.site}`, "ok"); break;
     case "autologin":
         ui.autoState = e.state;

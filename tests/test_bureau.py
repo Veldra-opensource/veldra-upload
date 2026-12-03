@@ -98,6 +98,50 @@ class AppLoginTests(unittest.TestCase):
         self.assertIn("device=PC+Linux", seen["body"])
 
 
+class SiteSessionTests(unittest.TestCase):
+    def _http_error(self, code: int, body: dict):
+        import io
+        import urllib.error
+
+        return urllib.error.HTTPError("https://veldra.cc/x", code, "refus", {}, io.BytesIO(json.dumps(body).encode()))
+
+    def test_code_requested_with_bearer_token(self) -> None:
+        seen = {}
+
+        class Response:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self, _n):
+                return json.dumps({"code": "veldra-site:abc", "path": "/application/ouvrir-session"}).encode()
+
+        def fake_urlopen(request, timeout):
+            seen["url"] = request.full_url
+            seen["auth"] = request.get_header("Authorization")
+            return Response()
+
+        with patch("urllib.request.urlopen", fake_urlopen):
+            self.assertEqual(applogin.site_session_code("https://veldra.cc", "atlas_x"), "veldra-site:abc")
+        self.assertEqual(seen["url"], "https://veldra.cc/api/v1/application/session-site")
+        self.assertEqual(seen["auth"], "Bearer atlas_x")
+        self.assertNotIn("atlas_x", seen["url"])
+
+    def test_missing_scope_is_reported(self) -> None:
+        error = self._http_error(403, {"error": "portee_insuffisante", "message": "Autorisez-le."})
+        with patch("urllib.request.urlopen", side_effect=error):
+            with self.assertRaises(applogin.ScopeMissing):
+                applogin.site_session_code("https://veldra.cc", "atlas_x")
+
+    def test_old_site_is_not_an_error_of_scope(self) -> None:
+        with patch("urllib.request.urlopen", side_effect=self._http_error(404, {})):
+            with self.assertRaises(applogin.AppLoginError) as raised:
+                applogin.site_session_code("https://veldra.cc", "atlas_x")
+        self.assertNotIsInstance(raised.exception, applogin.ScopeMissing)
+
+
 class SystemTests(unittest.TestCase):
     def test_device_label_is_vague(self) -> None:
         self.assertRegex(system.device_label(), r"^PC (Windows|Linux|macOS|\w+)$")

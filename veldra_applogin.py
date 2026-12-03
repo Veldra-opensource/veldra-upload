@@ -90,6 +90,48 @@ def is_denied_page(base_url: str, url: str) -> bool:
     return same_site(base_url, url) and urllib.parse.urlsplit(url).path.rstrip("/") == DENIED_PATH
 
 
+SITE_SESSION_PATH = "/api/v1/application/session-site"
+OPEN_SESSION_PATH = "/application/ouvrir-session"
+OPEN_SESSION_HEADER = "X-Veldra-Upload"
+
+
+class ScopeMissing(AppLoginError):
+    """Le jeton n'a pas la portée « Ouvrir le site dans Veldra Upload »."""
+
+
+def site_session_code(base_url: str, token: str, timeout: float = 30.0) -> str:
+    """Code à usage unique pour ouvrir le site dans le navigateur intégré.
+
+    Le jeton part dans l'en-tête Authorization, jamais dans une adresse.
+    """
+    request = urllib.request.Request(
+        base_url.rstrip("/") + SITE_SESSION_PATH,
+        data=b"",
+        method="POST",
+        headers={"Accept": "application/json", "Authorization": f"Bearer {token}", "User-Agent": "VeldraUpload"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310 - https imposé en amont
+            payload = json.loads(response.read(16 * 1024).decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        try:
+            body = json.loads(exc.read(16 * 1024).decode("utf-8"))
+        except (ValueError, OSError, AttributeError):
+            body = {}
+        message = str(body.get("message") or "") if isinstance(body, dict) else ""
+        if exc.code == 403 and isinstance(body, dict) and body.get("error") == "portee_insuffisante":
+            raise ScopeMissing(message or "Ce jeton ne peut pas ouvrir le site.") from None
+        if exc.code in (404, 405):
+            raise AppLoginError("Ce site ne permet pas encore d'ouvrir la session depuis Veldra Upload.") from None
+        raise AppLoginError(message or f"Le site a refusé (HTTP {exc.code}).") from None
+    except (urllib.error.URLError, OSError, ValueError) as exc:
+        raise AppLoginError(f"Site injoignable : {exc.__class__.__name__}") from None
+    code = str(payload.get("code") or "") if isinstance(payload, dict) else ""
+    if not code.startswith("veldra-site:"):
+        raise AppLoginError("Réponse inattendue du site.")
+    return code
+
+
 def exchange(base_url: str, code: str, verifier: str, device: str, timeout: float = 30.0) -> tuple[str, str]:
     """Échange le code contre un jeton. Retourne (jeton, pseudo)."""
     body = urllib.parse.urlencode({"code": code, "code_verifier": verifier, "device": device}).encode("ascii")

@@ -54,7 +54,7 @@ from PySide6.QtCore import (  # noqa: E402
 from PySide6.QtGui import QDesktopServices, QGuiApplication, QIcon, QKeySequence, QShortcut  # noqa: E402
 from PySide6.QtWebChannel import QWebChannel  # noqa: E402
 from PySide6.QtWebEngineCore import (  # noqa: E402
-    QWebEnginePage, QWebEngineProfile, QWebEngineScript, QWebEngineSettings,
+    QWebEngineHttpRequest, QWebEnginePage, QWebEngineProfile, QWebEngineScript, QWebEngineSettings,
 )
 from PySide6.QtWebEngineWidgets import QWebEngineView  # noqa: E402
 from PySide6.QtWidgets import QApplication, QFileDialog, QMainWindow, QWidget  # noqa: E402
@@ -187,6 +187,10 @@ class Backend(QObject):
         self.seeding = core.seed.SeedSettings()
         self.state_path = base_dir() / "state.json"
         self.pkce: Optional[applogin.Pkce] = None
+        # État de la session du site intégré (balise publique veldra-session)
+        # et ouverture automatique de cette session à partir du jeton.
+        self.site_session = ""
+        self.site_open_tried = False
 
         self.timer = QTimer(self)
         self.timer.timeout.connect(self._pump)
@@ -401,7 +405,34 @@ class Backend(QObject):
         self.queue.put(("autologin_token", (token, username)))
 
     def on_site_session(self, state: str) -> None:
+        self.site_session = state
         self.emit("site_session", state=state)
+        if state == "invite":
+            self._open_site_session()
+
+    def _open_site_session(self) -> None:
+        """Connecté par jeton : ouvre aussi la session du site intégré.
+
+        Une seule tentative par connexion : un refus (portée absente, site
+        pas encore à jour) ne doit pas boucler à chaque page.
+        """
+        if not self.connected or not self.config.token or self.site_open_tried or self.site_session == "connecte":
+            return
+        self.site_open_tried = True
+        threading.Thread(
+            target=self._site_code_worker, args=(self.config.base_url, self.config.token), daemon=True,
+        ).start()
+
+    def _site_code_worker(self, site: str, token: str) -> None:
+        try:
+            code = applogin.site_session_code(site, token, self.config.timeout_seconds)
+        except applogin.ScopeMissing as exc:
+            self.queue.put(("site_open_failed", ("scope", str(exc))))
+            return
+        except applogin.AppLoginError as exc:
+            self.queue.put(("site_open_failed", ("other", str(exc))))
+            return
+        self.queue.put(("site_code", (site, code)))
 
     # -------------------------------------------------------------- connexion
 
@@ -491,6 +522,8 @@ class Backend(QObject):
         self.save_prefs()
         who = f" ({self.username})" if self.username else ""
         self.log(f"Connecté à {site}{who}{' — ' + account.role_label if account.role_label else ''}.", "ok")
+        self.site_open_tried = False
+        self._open_site_session()
         self.emit(
             "connected", site=site, username=self.username, role=account.role_label, status=status,
             blocked=self.upload_blocked or "", categories=self._category_choices(),
@@ -514,6 +547,10 @@ class Backend(QObject):
         self.account = None
         self.config.token = ""
         self.catalog = core.Catalog.offline_catalog()
+        self.site_open_tried = False
+        # Le site intégré se déconnecte avec le logiciel : sa session privée
+        # est simplement oubliée (aucun cookie n'est lu, ils sont effacés).
+        self.win.site_forget_session()
         self.log("Déconnecté. Le jeton a été effacé de la mémoire de la fenêtre.")
         self.emit("disconnected", categories=self._category_choices())
         self._refresh()
@@ -1194,6 +1231,16 @@ class Backend(QObject):
             # Jeton obtenu sans copier-coller : il est mémorisé de façon
             # sécurisée comme un jeton collé, si l'utilisateur l'a choisi.
             self._connect(token)
+        elif kind == "site_code":
+            site, code = payload
+            if self.connected and applogin.same_site(self.win.site_base, site):
+                self.win.site_open_session(site, code)
+                self.log("Site Veldra : session ouverte dans la fenêtre.", "ok")
+        elif kind == "site_open_failed":
+            reason, message = payload
+            self.log(f"Site non connecté automatiquement : {message}", "warn")
+            if reason == "scope":
+                self.emit("site_scope_missing", message=message)
         elif kind == "autologin_failed":
             self.emit("autologin", state="error", message=str(payload))
         elif kind == "publish_progress":
@@ -1393,6 +1440,23 @@ class DesktopWindow(QMainWindow):
     def site_load(self, url: str) -> None:
         self.site_started = True
         self.site.load(QUrl(url))
+
+    def site_open_session(self, site: str, code: str) -> None:
+        """Ouvre la session du site par POST, avec l'en-tête de l'application."""
+        from urllib.parse import urlencode
+
+        request = QWebEngineHttpRequest(QUrl(site.rstrip("/") + applogin.OPEN_SESSION_PATH),
+                                        QWebEngineHttpRequest.Method.Post)
+        request.setHeader(applogin.OPEN_SESSION_HEADER.encode("ascii"), b"session")
+        request.setHeader(b"Content-Type", b"application/x-www-form-urlencoded")
+        request.setPostData(urlencode({"code": code}).encode("ascii"))
+        self.site_started = True
+        self.site.load(request)
+
+    def site_forget_session(self) -> None:
+        self.site_profile.cookieStore().deleteAllCookies()
+        if self.site_started:
+            self.site_load(self.site_base + "/connexion")
 
     def site_command(self, command: str) -> None:
         if command == "back":
