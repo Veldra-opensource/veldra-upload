@@ -864,6 +864,7 @@ function wireTaskbar() {
     $("#task-upload").onclick = () => { closeSiteWindow(); $("#journal").hidden = true; };
     $("#task-site").onclick = () => (ui.siteWindow ? closeSiteWindow() : openSiteWindow());
     $("#task-log").onclick = () => toggleJournal();
+    $("#task-advanced").onclick = () => send("openAdvanced");
     $("#journal-close").onclick = () => toggleJournal(false);
     $("#sitewin-close").onclick = closeSiteWindow;
     $("#update-pill").onclick = () => ui.pendingUpdate && updateModal(ui.pendingUpdate);
@@ -874,6 +875,7 @@ function closeMenu() { $("#start-menu").hidden = true; $("#start").classList.rem
 function menuAction(action) {
     if (action === "settings") settingsModal();
     else if (action === "help") helpModal();
+    else if (action === "advanced") send("openAdvanced");
     else if (action === "about") aboutModal();
     else if (action === "update") { toast("Recherche d'une mise à jour…"); send("checkUpdate", true); }
     else if (action === "logout") { if (ui.connected) send("disconnect"); else showScreen("login"); }

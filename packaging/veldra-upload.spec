@@ -19,7 +19,8 @@ a = Analysis(  # noqa: F821
     [str(ROOT / "veldra_upload.py")],
     pathex=[str(ROOT)],
     datas=[(str(ROOT / "veldra_ui"), "veldra_ui")],
-    hiddenimports=["veldra_upload_gui", "veldra_update", "veldra_desktop", "veldra_system", "veldra_applogin"],
+    hiddenimports=["veldra_upload_gui", "veldra_update", "veldra_desktop", "veldra_system", "veldra_applogin",
+                   "veldra_sftp", "veldra_sftp_gui", "veldra_rutorrent", "veldra_profiles", "fusion_engine", "paramiko"],
     excludes=[
         "PySide6.QtQuick3D", "PySide6.Qt3DCore", "PySide6.QtCharts", "PySide6.QtGraphs",
         "PySide6.QtMultimedia", "PySide6.QtPdf", "PySide6.QtSql", "PySide6.QtTest",

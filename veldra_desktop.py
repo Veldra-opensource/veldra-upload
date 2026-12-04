@@ -617,6 +617,23 @@ class Backend(QObject):
         if url.startswith("https://"):
             QDesktopServices.openUrl(QUrl(url))
 
+    @Slot()
+    def openAdvanced(self) -> None:  # noqa: N802
+        """Ouvre la fenêtre « Outils avancés » (seedbox SFTP, ruTorrent, NFO,
+        création de torrents, envoi au client) dans un processus séparé."""
+        import subprocess
+
+        if getattr(sys, "frozen", False):
+            command = [sys.executable, "--gui", "--classique"]
+        else:
+            command = [sys.executable, str(Path(__file__).resolve().with_name("veldra_upload.py")), "--gui", "--classique"]
+        try:
+            subprocess.Popen(command, close_fds=True)
+        except OSError as exc:
+            self.toast(f"Impossible d'ouvrir les outils avancés : {exc}", "warn")
+            return
+        self.toast("Ouverture des outils avancés…")
+
     # ---------------------------------------------------------------- analyse
 
     @Slot(str)
