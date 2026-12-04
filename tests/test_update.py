@@ -31,10 +31,10 @@ class FakeResponse(io.BytesIO):
 
 def release(asset: str = "veldra-upload-linux-x86_64") -> updater.ReleaseInfo:
     return updater.ReleaseInfo(
-        version="9.0.0", tag="v9.0.0", page_url="https://github.com/Veldra-opensource/veldra-upload/releases", notes="",
+        version="9.0.0", tag="v9.0.0", page_url="https://github.com/sect0r4/veldra-upload-test/releases", notes="",
         asset_name=asset,
-        asset_url=f"https://github.com/Veldra-opensource/veldra-upload/releases/download/v9.0.0/{asset}",
-        checksums_url="https://github.com/Veldra-opensource/veldra-upload/releases/download/v9.0.0/SHA256SUMS.txt",
+        asset_url=f"https://github.com/sect0r4/veldra-upload-test/releases/download/v9.0.0/{asset}",
+        checksums_url="https://github.com/sect0r4/veldra-upload-test/releases/download/v9.0.0/SHA256SUMS.txt",
     )
 
 
@@ -62,6 +62,16 @@ class UrlTests(unittest.TestCase):
 
 
 class DownloadTests(unittest.TestCase):
+    def test_wrong_repository_is_rejected(self):
+        item = release()
+        item.asset_url = item.asset_url.replace(updater.REPOSITORY, "other/repo")
+        with tempfile.TemporaryDirectory() as tmp, patch.object(updater, "_open") as opener:
+            with self.assertRaises(updater.UpdateError):
+                updater.download_and_verify(item, Path(tmp))
+            opener.assert_not_called()
+
+
+
     def run_download(self, payload: bytes, sums: str):
         def fake_open(url: str, accept: str):
             return FakeResponse(sums.encode() if url.endswith("SHA256SUMS.txt") else payload)

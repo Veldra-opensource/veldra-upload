@@ -1,3 +1,12 @@
+## Veldra Upload 2.0.0 — édition de test
+
+- Thèmes clair et sombre, réglages repliables et panneau de détails redimensionnable.
+- Annulation de l’analyse et de la vérification du seed, y compris via SFTP.
+- Reconnaissance des fichiers de remplissage des torrents hybrides v1/v2.
+- Découpage automatique des packs de séries, avec confirmation par TMDB lorsque disponible et choix manuel.
+- Aperçu du titre, de la description et des données techniques, avec correction des attributs.
+- Validation renforcée des torrents et des connexions qBittorrent.
+
 ## Téléchargement
 
 | Système | Fichier |

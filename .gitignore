@@ -1,4 +1,4 @@
-# Données locales : jeton, état, rapports
+# DonnÃ©es locales : jeton, Ã©tat, rapports
 config.json
 tmdb.key
 state.json
@@ -12,3 +12,8 @@ __pycache__/
 build/
 dist/
 *.spec
+
+state-*.json
+.state-*.json.*.tmp
+*.dpapi
+node_modules/

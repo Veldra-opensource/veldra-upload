@@ -1,11 +1,21 @@
-# Veldra Upload
+# Veldra Upload — édition de test
+
+Interface unifiée de préparation et publication de torrents sous Windows et Linux. Dépôt personnel de test, distinct du dépôt de référence.
+
+- Analyse locale et SFTP, contrôle de l’empreinte SSH, vérification du seed et progression.
+- Création de torrents individuels, saisons et intégrales, par SFTP ou ruTorrent.
+- Catégories et attributs automatiques, CSV, TMDB, aperçu éditable et NFO.
+- Envoi groupé aux clients BitTorrent et reprise sans doublons.
+- Mise à jour avec confirmation et contrôle SHA-256.
+
+**Installation :** extraire le ZIP Windows ou TAR.GZ Linux des Releases. Node.js 22+ et FFmpeg sont requis pour les outils médias. La mémorisation chiffrée et le script de renommage original restent spécifiques à Windows dans cette version. Le dépôt privé ne permet pas les mises à jour anonymes.
 
 Client d'upload en masse pour [Veldra](https://veldra.cc) : il publie un dossier
 entier de fichiers `.torrent` par l'API officielle du site, avec titre,
 catégorie, attributs, description, NFO et captures.
 
 - **Windows et Linux** : exécutables prêts à l'emploi dans les
-  [Releases](../../releases), sans rien installer.
+  [Releases](../../releases). Pour les outils médias, installez Node.js 22+ et FFmpeg (ffprobe) si absents.
 - **Prudent par défaut** : sans identification, le client **simule** et
   n'envoie rien. Chaque publication demande une confirmation.
 - **Fenêtre** avec identification par jeton API, et **ligne de commande**
@@ -13,9 +23,16 @@ catégorie, attributs, description, NFO et captures.
 - **Mise à jour** depuis GitHub, avec votre accord et vérification SHA-256.
 - **Reprise** : un import interrompu reprend là où il s'était arrêté, sans
   publier deux fois.
-- Python 3.9+ et sa bibliothèque standard uniquement, aucune dépendance.
+- Python 3.9+ ; accès SFTP facultatif via Paramiko, inclus dans les exécutables.
 
 ---
+
+## Sécurité — version 1.6.1
+
+- Refus des catégories dont le droit de publication n'est pas explicitement confirmé par l'API.
+- Clé TMDB chiffrée par DPAPI sous Windows ; migration de l'ancien fichier local après sauvegarde réussie. Sous Linux, utiliser VELDRA_TMDB_KEY ; aucune nouvelle sauvegarde en clair.
+- Mises à jour limitées aux fichiers de la version du dépôt de test, avec contrôle SHA-256.
+- Historique de reprise séparé par serveur et compte. L'ancien state.json est conservé, mais n'est plus chargé automatiquement car il ne permet pas de déterminer son propriétaire. Vérifiez les anciennes publications sur le site avant de les renvoyer.
 
 ## Sommaire
 
@@ -133,7 +150,7 @@ Principales clés de `config.json` :
 | `max_screenshots` | nombre maximal de captures jointes |
 | `data_dir`, `seed_check` | vérification du seed (voir plus bas) |
 | `qbittorrent_url`, `qbittorrent_username` | qBittorrent (mot de passe : `VELDRA_QBT_PASSWORD`) |
-| `tmdb_mode`, `tmdb_language` | fiches TMDB (clé : `VELDRA_TMDB_KEY` ou `tmdb.key`) |
+| `tmdb_mode`, `tmdb_language` | fiches TMDB (clé : `VELDRA_TMDB_KEY` ou profil Windows chiffré) |
 | `check_updates` | recherche de mise à jour au lancement de la fenêtre (`true`) |
 | `team_id`, `is_freeleech`, `is_exclusive`, `show_uploader` | options d'envoi par défaut |
 
@@ -163,6 +180,27 @@ veldra-upload --gui --dir ./torrents
 3. Cliquez sur **Publier…** : une confirmation indique combien de torrents
    partent, vers quel site et avec quel compte. Chaque ligne passe en vert
    (publié) ou en rouge (échec), et **Arrêter** interrompt le lot proprement.
+
+### Dossiers sur une seedbox (SFTP)
+
+Cliquez sur **Seedbox…** à côté de **Dossier** ou **Données**. Le premier
+permet de choisir le dossier distant des .torrent ; le second sert à vérifier
+les données directement sur le serveur. Les deux peuvent être choisis sur la
+même session. Les boutons **Parcourir…** et **Choisir…** ouvrent toujours
+les sélecteurs natifs pour les dossiers locaux ou montés.
+
+Renseignez le serveur, le port et les identifiants SFTP. Lors de la première
+connexion, l’empreinte SHA256 affichée doit être comparée avec celle fournie par
+l’hébergeur, puis saisie dans le champ correspondant. Le mot de passe n’est
+transmis qu’après validation de cette empreinte. Il n’est pas enregistré.
+La connexion est en lecture seule côté application et aucun média n’est
+copié sur le PC : seules les métadonnées .torrent et leurs annexes associées
+sont mises en cache temporaire pour l’envoi. La vérification rapide ou complète
+lit les médias à distance. **Déconnecter la seedbox SFTP** efface la sélection
+distante et oblige à relancer l’analyse avant de publier ce lot.
+
+Depuis les sources, installez la dépendance optionnelle avec
+`python -m pip install -r requirements-sftp.txt`.
 
 Les lignes rouges ne sont jamais publiées (format invalide, catégorie,
 attribut obligatoire ou description manquants). Le jeton est masqué ; il
@@ -209,7 +247,7 @@ veldra-upload --dir ./torrents --private-only --category films --csv lot.csv --e
 | `--private-only` / `--public-only` | raccourcis du filtre |
 | `--limit N` | ne traite que les N premiers fichiers |
 | `--delay S` / `--timeout S` | pause entre envois / délai de réponse |
-| `--state FICHIER` | état de reprise (`state.json`) |
+| `--state FICHIER` | état de reprise (séparé par compte et site par défaut) |
 | `--report FICHIER` | rapport CSV (`upload-report-<date>.csv`) |
 | `--force` | renvoie même ce qui figure dans l'état |
 | `--donnees DOSSIER` | dossier des données : vérifie le seed avant l'envoi |
@@ -316,7 +354,7 @@ Trois choix (champ **TMDB** de la fenêtre, `--tmdb`, ou `tmdb_mode`) :
 | `site` — Le site interroge TMDB | le site cherche la fiche avec **sa** clé (jamais visible) et remplit description, identifiants, genres, affiche et image de fond |
 
 - La clé personnelle est gratuite (themoviedb.org → Paramètres → API). Elle
-  reste masquée ; elle peut être mémorisée dans `tmdb.key` à côté du
+  reste masquée ; elle peut être mémorisée dans un profil Windows chiffré, hors du dossier du
   programme (lisible par vous seul) ou fournie par `VELDRA_TMDB_KEY`.
 - Le mode `site` est **plus long** : chaque torrent est interrogé un par un
   (300 fiches par heure et par compte au maximum).
@@ -499,3 +537,4 @@ exécutables avec PyInstaller et les publie dans une Release, avec
 ## Licence
 
 GNU GPL v3, comme le site Veldra. Voir [`LICENSE`](LICENSE).
+
