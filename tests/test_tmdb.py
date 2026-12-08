@@ -172,7 +172,11 @@ class SiteModeTests(TorrentFixtureMixin, unittest.TestCase):
             result = core.send_item(config, item, state["uploads"], state, Path(tmp) / "state.json")
         self.assertEqual(result.counter, "sent")
         self.assertIn('name="tmdb_lookup"', bodies[0])
+        # Le site doit savoir qu'il peut completer une description deja remplie.
+        self.assertIn('name="tmdb_description"', bodies[0])
+        self.assertIn("prepend", bodies[0])
         self.assertNotIn('name="tmdb_lookup"', bodies[1])
+        self.assertNotIn('name="tmdb_description"', bodies[1])
         self.assertIn("Publication importée automatiquement", bodies[1])
         self.assertIn("aucune fiche", result.label)
 

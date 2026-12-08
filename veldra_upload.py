@@ -987,6 +987,10 @@ def upload_torrent(
     if extra.get("tmdb_lookup"):
         # Le site cherche la fiche TMDB avec sa clé et complète ce qui manque.
         fields.append(("tmdb_lookup", "1"))
+        # Une description déjà remplie (gabarit, rapport technique) ne doit pas
+        # faire perdre le synopsis : le site le place au-dessus au lieu de
+        # renoncer. Sans ce champ, il laisserait le texte intact.
+        fields.append(("tmdb_description", "prepend"))
 
     for key in ("is_freeleech", "is_exclusive", "show_uploader"):
         if extra.get(key):
