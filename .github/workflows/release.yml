@@ -140,7 +140,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" release/* \
-            --title "Veldra Upload $GITHUB_REF_NAME" \
-            --notes-file .github/release-notes.md
+          # Une release créée depuis le site web (« Create new tag on
+          # publish ») existe déjà quand ce job démarre, et sans fichiers.
+          # Publier doit alors compléter l'existante, pas échouer.
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" release/* --clobber
+            gh release edit "$GITHUB_REF_NAME" \
+              --title "Veldra Upload $GITHUB_REF_NAME" \
+              --notes-file .github/release-notes.md \
+              --draft=false
+          else
+            gh release create "$GITHUB_REF_NAME" release/* \
+              --title "Veldra Upload $GITHUB_REF_NAME" \
+              --notes-file .github/release-notes.md
+          fi
 
