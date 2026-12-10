@@ -768,11 +768,17 @@ function createModal({ source = "", each = false, output = "", integral = false 
     const helps = () => ({
         local: "Les fichiers sont lus sur cet ordinateur.",
         audiobooks: "Sélectionnez la racine Audiobooks. Un torrent par dossier de livre, avec les chemins auteur et série conservés.",
-        qbittorrent: "Utilise votre connexion qBittorrent mémorisée et calcule le torrent sur la seedbox.",
+        qbittorrent: (S.client?.type === "qbittorrent" && S.client?.configured)
+            ? "Utilise votre connexion qBittorrent mémorisée et calcule le torrent sur la seedbox."
+            : (S.client?.configured
+                ? `Une connexion ${esc((S.client.types || {})[S.client.type] || S.client.type)} est mémorisée : ce mode a besoin de qBittorrent.`
+                : "Mémorisez d'abord votre connexion qBittorrent, ci-dessous."),
         seedbox: sb.connected ? `Le .torrent est calculé en lisant les fichiers sur ${sb.label} : rien n'est téléchargé.` : "Connectez d'abord la seedbox (explorateur, à droite).",
         rutorrent: (S.client?.type === "rutorrent" && S.client?.configured)
             ? "ruTorrent calcule le .torrent sur la Seedbox pour un fichier ou un dossier."
-            : "Mémorisez d'abord votre connexion ruTorrent, ci-dessous.",
+            : (S.client?.configured
+                ? `Une connexion ${esc((S.client.types || {})[S.client.type] || S.client.type)} est mémorisée : ce mode a besoin de ruTorrent.`
+                : "Mémorisez d'abord votre connexion ruTorrent, ci-dessous."),
     });
     const sync = () => {
         $$("#c-method button", m).forEach((b) => b.classList.toggle("is-on", b.dataset.m === method));
@@ -792,7 +798,7 @@ function createModal({ source = "", each = false, output = "", integral = false 
         if (local && isRemote($("#c-out", m).value)) $("#c-out", m).value = "";
     };
     $$("#c-method button", m).forEach((b) => b.onclick = () => { method = b.dataset.m; sync(); });
-    $("#c-client-setup", m).onclick = () => clientModal();
+    $("#c-client-setup", m).onclick = () => clientModal(undefined, method);
     m._sync = sync;
     sync();
     const go = async (withoutAnnounce) => {
@@ -804,7 +810,7 @@ function createModal({ source = "", each = false, output = "", integral = false 
 
         if (["rutorrent", "qbittorrent"].includes(method) && (c.type !== method || !c.configured)) {
             m._needsClient = true;
-            clientModal();
+            clientModal(undefined, method);
             return;
         }
 
@@ -972,7 +978,7 @@ function pickRemote(title, start, files = false) {
     });
 }
 
-function clientModal(onlyId) {
+function clientModal(onlyId, typeImpose) {
     if (ui.status.tool || ui.status.scanning || ui.status.publishing) { toast("Une opération est en cours : attendez sa fin.", "warn"); return; }
     const rows = [...ui.rows.values()];
     const ready = rows.filter((r) => r.status === "ok" || r.status === "sent").map((r) => r.id);
@@ -982,7 +988,11 @@ function clientModal(onlyId) {
     // creer un .torrent sur la seedbox l'exige avant tout envoi.
     const setup = !readable.length;
     const c = S.client || {};
-    const types = Object.entries(c.types || {}).map(([k, v]) => `<option value="${k}"${k === (c.type || "qbittorrent") ? " selected" : ""}>${esc(v)}</option>`).join("");
+    // Le type choisi ici doit être celui que l'on s'apprête à utiliser : une
+    // adresse ruTorrent mémorisée sous « qBittorrent » n'est jamais retrouvée,
+    // et la demande de connexion revient sans fin, sans rien expliquer.
+    const typeVoulu = typeImpose || c.type || "qbittorrent";
+    const types = Object.entries(c.types || {}).map(([k, v]) => `<option value="${k}"${k === typeVoulu ? " selected" : ""}>${esc(v)}</option>`).join("");
     const data = S.data_dir || "";
     const m = modal({
         wide: true,
@@ -998,7 +1008,8 @@ function clientModal(onlyId) {
         <button type="button" class="btn btn--ghost" id="k-content"${setup ? " hidden" : ""}>Vérifier les fichiers à envoyer</button>
         <div id="k-content-summary" class="field__help"></div>
         <div class="grid2">
-            <label class="field"><span class="field__label">Client</span><select class="input" id="k-type">${types}</select></label>
+            <label class="field"><span class="field__label">Client</span><select class="input" id="k-type">${types}</select>
+                ${typeImpose ? `<span class="field__help">Le mode choisi utilise ${esc((c.types || {})[typeImpose] || typeImpose)}.</span>` : ""}</label>
             <label class="field"><span class="field__label">Adresse de l'interface Web</span><input class="input" id="k-addr" value="${esc(c.address || "")}" placeholder="https://… ou http://localhost:8080" spellcheck="false"></label>
         </div>
         <div class="grid2">
