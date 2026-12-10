@@ -840,6 +840,10 @@ function refreshSeedbox(state) {
     const label = $("#menu-seedbox");
     if (label) label.textContent = S.seedbox?.connected ? `Seedbox : ${S.seedbox.label}` : "Connecter une seedbox";
     renderPlaces();
+    // L'écran guidé propose le dossier distant selon cet état : sans ce
+    // redessin, on venait de connecter la seedbox et il ne restait que le
+    // sélecteur de dossiers Windows.
+    if (ui.screen === "guide") renderGuide();
 }
 
 function seedboxModal() {

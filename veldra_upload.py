@@ -76,7 +76,7 @@ import veldra_tmdb as tmdb
 # Constantes
 # ---------------------------------------------------------------------------
 
-__version__ = "2.1.14"
+__version__ = "2.1.15"
 
 USER_AGENT = f"VeldraUpload/{__version__} (+client API Veldra)"
 
