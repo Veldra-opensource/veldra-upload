@@ -2145,7 +2145,17 @@ function guideEvent(e) {
         G.phase = (!e.cancelled && e.total === 0 && ui.scanFolder) ? "create" : "report";
         renderGuide();
         return true;
-    case "create_done":
+    case "create_done": {
+        // La fermeture de la fenêtre vit dans la branche générale, que le mode
+        // guidé n'atteint jamais : sans cela l'écran suivant s'affiche
+        // derrière, et il faut fermer à la main pour le découvrir.
+        const fenetre = $$("#modal-host .modal").find((x) => x.dataset.kind === "create");
+
+        if (fenetre) {
+            fenetre._creating = false;
+            closeModal(fenetre);
+        }
+
         if (e.errors && e.errors.length) alertModal("Certains .torrent n'ont pas été créés", e.errors.join("\n"));
         if (e.made) {
             // On enchaîne sans demander : c'est tout l'intérêt du mode guidé.
@@ -2154,7 +2164,9 @@ function guideEvent(e) {
             G.phase = "open";
             renderGuide();
         }
+
         return true;
+    }
     case "publish_started":
         G.phase = "work"; G.busy = "publish"; G.progress = 2; G.label = `0 sur ${e.total}`;
         renderGuide();
