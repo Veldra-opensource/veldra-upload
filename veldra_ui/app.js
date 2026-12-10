@@ -1980,7 +1980,14 @@ function onEvent(e) {
     }
     case "create_progress": {
         const m = $$("#modal-host .modal").find((x) => x.dataset.kind === "create");
-        if (m) { $("#c-bar", m).style.width = `${e.percent}%`; $("#c-text", m).textContent = `${e.index}/${e.count} : ${e.name} (${e.text})`; }
+        if (m) {
+            const bar = $("#c-bar", m);
+            // Taille inconnue : une barre qui va et vient dit « ça travaille »,
+            // là où une barre à zéro dit « c'est planté ».
+            bar.parentElement.classList.toggle("is-busy", Boolean(e.busy));
+            bar.style.width = e.busy ? "" : `${e.percent}%`;
+            $("#c-text", m).textContent = `${e.index}/${e.count} : ${e.name}${e.text ? ` — ${e.text}` : ""}`;
+        }
         break;
     }
     case "create_done": {

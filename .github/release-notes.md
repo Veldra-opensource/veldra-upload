@@ -1,10 +1,11 @@
-## Veldra Upload 2.1.22
+## Veldra Upload 2.1.23
 
 - **Un mode guidé, pour ne plus se demander par où commencer.** L'application s'ouvre sur une seule question : « Ouvrez le dossier à publier. » Vous y mettez tout ce que vous voulez envoyer, films, séries, n'importe quel mélange, et Veldra se charge du reste — il lit les vidéos, met les titres aux normes, crée les .torrent, cherche la fiche et l'affiche, choisit la catégorie, puis met en seed après l'envoi.
 - **Ce qui est fait d'un côté, ce qui reste de l'autre.** Une fois la préparation terminée, l'écran sépare ce que Veldra a fait tout seul de ce qu'il n'a pas pu deviner. Vous ne remplissez que ce dernier, une question à la fois, et les publications déjà prêtes peuvent partir sans attendre celles qui coincent.
 - **Le dossier peut être sur la seedbox.** Le mode guidé propose « Dossier sur la seedbox » quand elle est connectée, et de la connecter sinon — le bouton apparaît désormais dès la connexion, sans avoir à revenir en arrière.
 - **Un dossier sans .torrent n'est plus une impasse.** S'il contient vos fichiers vidéo, Veldra propose de les créer et enchaîne tout seul sur la préparation.
 - **Rien n'a disparu.** Le menu Veldra reste joignable depuis l'en-tête — paramètres, seedbox, thème, site, journal, mise à jour — et les réglages de l'analyse comme la création manuelle restent à portée de clic.
+- **Le calcul d'un .torrent par ruTorrent affiche son avancement.** La fenêtre indiquait « 0 o / 0 o » et une barre immobile pendant tout le calcul, parfois des dizaines de minutes : on la croyait figée. Elle montre désormais le temps écoulé, rafraîchi toutes les trois secondes, et une barre qui va et vient tant que la taille reste inconnue.
 - **La fenêtre de connexion ouverte depuis une méthode de création propose d'emblée le bon client.** Elle s'ouvrait sur qBittorrent : une adresse ruTorrent saisie sans toucher à la liste était mémorisée sous le mauvais type, jamais retrouvée ensuite, et la demande de connexion revenait indéfiniment. Le texte d'aide dit maintenant quand le client mémorisé n'est pas celui que la méthode attend.
 - **Une connexion mémorisée par « Envoyer au client » est reconnue tout de suite.** Cette voie ne prévenait pas l'interface : la fenêtre de création croyait n'avoir aucun client et redemandait de se connecter, alors que le moteur l'avait déjà.
 - **L'aperçu s'ouvre tout seul après la connexion au client**, au lieu de laisser l'écran muet.
