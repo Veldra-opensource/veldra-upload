@@ -1,6 +1,6 @@
-## Veldra Upload 2.1.11
+## Veldra Upload 2.1.12
 
-- **Renommage des vidéos d’une seedbox.** Le bouton « Renommer les vidéos… » fonctionne maintenant sur un dossier distant : une fenêtre liste les noms proposés, que vous corrigez ligne par ligne avant d’appliquer. Les propositions sont calculées à partir du nom actuel du fichier, sans rien deviner : ce qui manque (année, source, résolution) est signalé et reste à compléter à la main.
-- **Aucun écrasement possible.** L’extension ne peut pas changer, les noms interdits par Windows sont refusés, et un nom en double ou déjà pris dans le dossier bloque toute l’opération avant le moindre renommage.
-- **Le refus du bouton est expliqué.** Quand le renommage n’est pas possible, le motif est affiché sur place : dossier non choisi, ou fichier seul au lieu d’un dossier entier. Auparavant le message n’apparaissait qu’en haut de la page, et le bouton semblait sans effet.
-- Pour un dossier de votre PC, le renommage continue de passer par l’assistant Windows existant, plus complet (TMDB, caractéristiques techniques lues dans le fichier).
+- **Un mode guidé, pour ne plus se demander par où commencer.** L'application s'ouvre désormais sur une seule question : « Ouvrez le dossier à publier. » Vous y mettez tout ce que vous voulez envoyer, films, séries, n'importe quel mélange, et Veldra se charge du reste — il lit les vidéos, met les titres aux normes, crée les .torrent, cherche la fiche et l'affiche, choisit la catégorie, puis met en seed après l'envoi.
+- **Ce qui est fait d'un côté, ce qui reste de l'autre.** Une fois la préparation terminée, l'écran sépare ce que Veldra a fait tout seul de ce qu'il n'a pas pu deviner. Vous ne remplissez que ce dernier, une question à la fois, et les publications déjà prêtes peuvent partir sans attendre celles qui coincent.
+- **Un dossier sans .torrent n'est plus une impasse.** S'il contient vos fichiers vidéo, Veldra propose de créer les .torrent et enchaîne tout seul sur la préparation.
+- **Le mode expert garde tout.** L'interface complète — explorateur, onglets, création manuelle, envoi au client, outils, journal, réglages de l'analyse — reste accessible d'un clic en haut à droite, et le choix est retenu : cochez-le une fois, vous ouvrirez toujours dessus. Le menu Veldra ramène au mode guidé.
