@@ -1020,6 +1020,36 @@ class Backend(QObject):
             summary += f" {reason}"
         self.queue.put(("tool_done", ("client", summary, done == len(items))))
 
+    @Slot(str)
+    def clientSave(self, options_json: str) -> None:  # noqa: N802
+        """Mémoriser la connexion seule : créer un .torrent sur la seedbox l'exige
+        avant tout envoi, donc avant qu'un dossier de .torrent ait été analysé."""
+        try:
+            o = json.loads(options_json)
+        except ValueError:
+            return
+        password = str(o.get("password") or "")
+        saved = self._client_state()
+        if not password and saved["has_password"] and o.get("address") == saved["address"]:
+            password = prefs_store.load_secret("client_password")
+        profile = {"type": o.get("type"), "address": str(o.get("address") or "").strip(),
+                   "username": str(o.get("username") or "").strip(), "password": password}
+        try:
+            outils.check_client_profile(profile)
+        except ValueError as exc:
+            self.emit("alert", title="Client BitTorrent", message=str(exc))
+            return
+        self.prefs["client"] = {"type": profile["type"], "address": profile["address"],
+                                "username": profile["username"], "remember": True}
+        try:
+            if password:
+                prefs_store.store_secret("client_password", password)
+        except OSError as exc:
+            self.log(f"Mot de passe du client non mémorisé : {exc.__class__.__name__}", "warn")
+        self.save_prefs()
+        self.emit("client_state", client=self._client_state())
+        self.toast(f"Connexion à {outils.CLIENT_TYPES.get(str(profile['type']), 'votre client')} mémorisée.", "ok")
+
     @Slot()
     def clientForget(self) -> None:  # noqa: N802
         self.prefs.pop("client", None)
