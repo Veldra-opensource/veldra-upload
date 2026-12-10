@@ -803,9 +803,12 @@ function createModal({ source = "", each = false, output = "", integral = false 
         const c = S.client || {};
 
         if (["rutorrent", "qbittorrent"].includes(method) && (c.type !== method || !c.configured)) {
+            m._needsClient = true;
             clientModal();
             return;
         }
+
+        m._needsClient = false;
         const options = {
             method, source: $("#c-src").value.trim(), each: !m._integral && $("#c-each").checked, output: $("#c-out").value.trim(),
             client_source: $("#c-client-source", m).value.trim(),
@@ -2032,6 +2035,13 @@ function onEvent(e) {
         // le bouton « Aperçu avant création », qui l'attendait.
         $$("#modal-host .modal").forEach((el) => { if (el.dataset.kind === "client") closeModal(el); });
         $$("#modal-host .modal").forEach((el) => el._sync?.());
+
+        // La connexion venait d'être demandée pour aller plus loin : reprendre
+        // là où l'on en était, sinon l'écran reste muet et l'on croit que rien
+        // ne s'est passé.
+        const creation = $$("#modal-host .modal").find((el) => el.dataset.kind === "create");
+
+        if (creation && creation._go && creation._needsClient) creation._go(false);
         if (ui.screen === "guide") renderGuide();
         break;
     }

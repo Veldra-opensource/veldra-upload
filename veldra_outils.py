@@ -398,8 +398,14 @@ def check_client_profile(profile: dict) -> dict:
     if kind not in CLIENT_TYPES:
         raise ValueError("Choisissez le client : qBittorrent, Transmission ou ruTorrent.")
     address = str(profile.get("address") or "").strip()
-    if not re.match(r"https?://", address):
-        raise ValueError("Saisissez l'adresse complète du client (https://…).")
+    # Une adresse copiée depuis la barre du navigateur perd souvent son
+    # « https:// » : la refuser renvoyait l'utilisateur à l'écran de connexion
+    # sans qu'il voie ce qui clochait.
+    if address and not re.match(r"https?://", address):
+        local = re.match(r"(localhost|127\.0\.0\.1|\[::1\])(:|/|$)", address)
+        address = ("http://" if local else "https://") + address
+    if not re.match(r"https?://.+", address):
+        raise ValueError("Saisissez l'adresse du client, par exemple https://seedbox.exemple/rutorrent.")
     return {"type": kind, "address": address, "username": str(profile.get("username") or "").strip(),
             "password": str(profile.get("password") or "")}
 

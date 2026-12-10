@@ -103,10 +103,17 @@ class ClientProfileTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             outils.check_client_profile({"type": "utorrent", "address": "http://x"})
         with self.assertRaises(ValueError):
-            outils.check_client_profile({"type": "qbittorrent", "address": "localhost:8080"})
+            outils.check_client_profile({"type": "qbittorrent", "address": "  "})
         profile = outils.check_client_profile({"type": "qbittorrent", "address": " http://localhost:8080 ", "username": "a"})
         self.assertEqual(profile["address"], "http://localhost:8080")
         self.assertEqual(profile["password"], "")
+
+    def test_completes_a_missing_scheme(self) -> None:
+        """Une adresse collée depuis le navigateur perd souvent son schéma."""
+        local = outils.check_client_profile({"type": "qbittorrent", "address": "localhost:8080"})
+        self.assertEqual(local["address"], "http://localhost:8080")
+        distant = outils.check_client_profile({"type": "rutorrent", "address": "seedbox.exemple/rutorrent"})
+        self.assertEqual(distant["address"], "https://seedbox.exemple/rutorrent")
 
     def test_send_refuses_relative_folder(self) -> None:
         class Item:

@@ -1039,7 +1039,7 @@ class Backend(QObject):
         profile = {"type": o.get("type"), "address": str(o.get("address") or "").strip(),
                    "username": str(o.get("username") or "").strip(), "password": password}
         try:
-            outils.check_client_profile(profile)
+            profile = outils.check_client_profile(profile)
         except ValueError as exc:
             self.emit("alert", title="Client BitTorrent", message=str(exc))
             return
