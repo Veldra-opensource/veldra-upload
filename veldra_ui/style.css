@@ -582,3 +582,144 @@ select.input option { background: var(--panel-solid); }
 .rename-editor { overflow:auto; max-height:60vh; }
 .rename-editor h4 { overflow-wrap:anywhere; margin:0 0 8px; }
 @media(max-width:850px){.rename-workspace{grid-template-columns:1fr}.rename-editor{max-height:45vh}}
+
+/* ------------------------------------------------------------------ Mode guidé
+   Un dossier, trois étapes. L'écran reprend les couleurs du bureau pour que le
+   passage d'un mode à l'autre ne ressemble pas à deux applications. */
+
+/* `.screen` place déjà l'écran sous la barre de titre : ne pas la recouvrir,
+   les boutons de fenêtre s'y trouvent. */
+.guide {
+    display: flex;
+    flex-direction: column;
+    background: var(--night);
+}
+
+.guide__top {
+    flex: 0 0 46px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 18px;
+    border-bottom: 1px solid var(--line-soft);
+    -webkit-app-region: drag;
+}
+
+.guide__top .link,
+.guide__top .guide__who { -webkit-app-region: no-drag; }
+.guide__brand { font-size: 13px; font-weight: 600; }
+.guide__who { font-size: 12px; color: var(--muted); }
+
+.guide__steps {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+    padding: 22px 56px 0;
+    list-style: none;
+}
+
+.guide__step {
+    padding: 7px 14px;
+    border-radius: 999px;
+    font-size: 13px;
+    color: var(--muted);
+}
+
+.guide__step.is-on {
+    background: rgb(79 124 255 / 14%);
+    border: 1px solid rgb(79 124 255 / 42%);
+    color: #cfe0ff;
+    font-weight: 600;
+}
+
+.guide__step.is-done { color: var(--ok); }
+.guide__bar { width: 26px; height: 1px; background: var(--line); }
+
+.guide__main {
+    flex: 1 1 auto;
+    overflow: auto;
+    padding: 24px 56px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+}
+
+.guide__title { margin: 0; font-family: var(--font-display); font-size: 32px; line-height: 1.18; font-weight: 650; }
+.guide__lead { margin: 0; font-size: 15px; line-height: 1.5; color: var(--muted); max-width: 720px; }
+
+.guide__drop {
+    width: 100%;
+    border: 1.5px dashed rgb(79 124 255 / 55%);
+    border-radius: var(--radius-l);
+    background: rgb(79 124 255 / 7%);
+    color: var(--text);
+    padding: 34px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    cursor: pointer;
+    font: inherit;
+}
+
+.guide__drop:hover { background: rgb(79 124 255 / 12%); }
+.guide__drop svg { width: 32px; height: 32px; fill: none; stroke: #6f9bff; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.guide__drop b { font-size: 17px; font-weight: 650; }
+.guide__drop span { font-size: 13.5px; color: var(--muted); }
+
+.guide__card {
+    background: var(--panel-solid);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-l);
+    padding: 20px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 13px;
+}
+
+.guide__card--todo { background: rgb(245 165 36 / 7%); border-color: rgb(245 165 36 / 34%); }
+.guide__kicker { font-size: 11.5px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--teal); }
+.guide__card--todo .guide__kicker { color: var(--warn); }
+
+.guide__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+.guide__auto { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 22px; }
+
+.guide__line { display: flex; align-items: center; gap: 9px; font-size: 13.5px; color: #c3d0de; }
+.guide__line svg { flex: 0 0 15px; width: 15px; height: 15px; fill: none; stroke: var(--ok); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.guide__line em { margin-left: auto; font-style: normal; color: var(--faint); font-size: 12.5px; }
+
+.guide__q {
+    background: var(--raised);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-m);
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.guide__q div { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.guide__q b { font-size: 14px; font-weight: 600; }
+.guide__q small { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.guide__q .btn { flex: 0 0 auto; margin-left: auto; }
+
+.guide__progress { height: 6px; border-radius: 999px; background: rgb(var(--ink) / 8%); overflow: hidden; }
+.guide__progress i { display: block; height: 100%; width: 4%; background: var(--brand); transition: width .25s ease; }
+
+.guide__stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.guide__stat { display: flex; flex-direction: column; gap: 4px; }
+.guide__stat b { font-size: 26px; font-weight: 650; }
+.guide__stat span { font-size: 13px; color: var(--muted); }
+
+.guide__foot {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 16px 56px;
+    border-top: 1px solid var(--line-soft);
+}
+
+.guide__hint { font-size: 13px; color: var(--muted); }

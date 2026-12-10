@@ -273,6 +273,22 @@ class BackendTests(unittest.TestCase):
         self.assertFalse(state["has_saved_token"])
         self.assertEqual(state["tmdb_mode"], "site")
 
+    def test_guided_mode_is_the_default_and_survives_the_choice(self) -> None:
+        """Le guide s'adresse à celui qui ouvre l'application sans savoir par
+        où commencer ; l'habitué le désactive une fois, pas à chaque ouverture."""
+        backend, _ = self.make_backend()
+        self.assertEqual(json.loads(backend.initialState())["ui_mode"], "guide")
+
+        backend.setPref("ui_mode", json.dumps("expert"))
+        self.assertEqual(json.loads(backend.initialState())["ui_mode"], "expert")
+
+        backend.setPref("ui_mode", json.dumps("n'importe quoi"))
+        self.assertEqual(
+            json.loads(backend.initialState())["ui_mode"],
+            "guide",
+            "une valeur inconnue doit ramener au guide, jamais à un écran vide",
+        )
+
     def test_scan_edit_and_publish_refused_offline(self) -> None:
         backend, events = self.make_backend()
         backend.startScan(json.dumps({"folder": str(self.torrents), "seed_mode": "off", "visibility": "all"}))
