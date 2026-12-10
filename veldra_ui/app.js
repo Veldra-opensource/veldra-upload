@@ -770,7 +770,7 @@ function createModal({ source = "", each = false, output = "", integral = false 
         audiobooks: "Sélectionnez la racine Audiobooks. Un torrent par dossier de livre, avec les chemins auteur et série conservés.",
         qbittorrent: "Utilise votre connexion qBittorrent mémorisée et calcule le torrent sur la seedbox.",
         seedbox: sb.connected ? `Le .torrent est calculé en lisant les fichiers sur ${sb.label} : rien n'est téléchargé.` : "Connectez d'abord la seedbox (explorateur, à droite).",
-        rutorrent: (S.client?.type === "rutorrent" && S.client?.has_password)
+        rutorrent: (S.client?.type === "rutorrent" && S.client?.configured)
             ? "ruTorrent calcule le .torrent sur la Seedbox pour un fichier ou un dossier."
             : "Mémorisez d'abord votre connexion ruTorrent, ci-dessous.",
     });
@@ -781,7 +781,7 @@ function createModal({ source = "", each = false, output = "", integral = false 
         $("#c-each-row", m).hidden = method !== "local";
         $("#c-client-source-row", m).hidden = method !== "qbittorrent";
         const c = S.client || {};
-        $("#c-client-setup", m).hidden = !(["rutorrent", "qbittorrent"].includes(method) && (c.type !== method || !c.has_password));
+        $("#c-client-setup", m).hidden = !(["rutorrent", "qbittorrent"].includes(method) && (c.type !== method || !c.configured));
         $("#c-integral", m).closest("label").hidden = method === "audiobooks";
         $("#c-private-row", m).hidden = !local;
         $("#c-announce-row", m).hidden = local || ui.connected;
@@ -802,7 +802,7 @@ function createModal({ source = "", each = false, output = "", integral = false 
         // une alerte : autant ouvrir directement la fenêtre qui la règle.
         const c = S.client || {};
 
-        if (["rutorrent", "qbittorrent"].includes(method) && (c.type !== method || !c.has_password)) {
+        if (["rutorrent", "qbittorrent"].includes(method) && (c.type !== method || !c.configured)) {
             clientModal();
             return;
         }

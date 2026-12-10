@@ -212,6 +212,7 @@ class Backend(QObject):
         self.stage: Optional[tempfile.TemporaryDirectory] = None
         self.tool_busy = ""
         self.scan_remote: Optional[str] = None
+        self.client_password_fallback = ""
 
         self.timer = QTimer(self)
         self.timer.timeout.connect(self._pump)
@@ -730,9 +731,15 @@ class Backend(QObject):
         return {
             "type": saved.get("type", ""), "address": saved.get("address", ""), "username": saved.get("username", ""),
             "folder": "", "remember": bool(saved.get("remember")),
-            "has_password": bool(saved.get("remember")) and bool(prefs_store.load_secret("client_password")),
+            "has_password": bool(saved.get("remember")) and bool(self._client_password()),
+            "configured": bool(saved.get("type")) and bool(saved.get("address")),
             "types": outils.CLIENT_TYPES,
         }
+
+    def _client_password(self) -> str:
+        """Mot de passe du client : coffre du système, ou mémoire de la session
+        quand le coffre a refusé l'écriture (il n'y en a pas toujours un)."""
+        return prefs_store.load_secret("client_password") or self.client_password_fallback
 
     def _busy(self) -> bool:
         if self.scanning or self.publishing or self.creating or self.tool_busy:
@@ -962,8 +969,8 @@ class Backend(QObject):
             return
         password = str(o.get("password") or "")
         saved = self._client_state()
-        if not password and saved["has_password"] and o.get("address") == saved["address"]:
-            password = prefs_store.load_secret("client_password")
+        if not password and o.get("address") == saved["address"]:
+            password = self._client_password()
         profile = {"type": o.get("type"), "address": str(o.get("address") or "").strip(),
                    "username": str(o.get("username") or "").strip(), "password": password}
         automatic = o.get("automatic", True) is not False
@@ -979,14 +986,11 @@ class Backend(QObject):
         if o.get("remember"):
             self.prefs["client"] = {"type": profile["type"], "address": profile["address"],
                                     "username": profile["username"], "remember": True}
-            try:
-                if password:
-                    prefs_store.store_secret("client_password", password)
-            except OSError as exc:
-                self.log(f"Mot de passe du client non mémorisé : {exc.__class__.__name__}", "warn")
+            self._remember_client_password(password)
         else:
             self.prefs["client"] = {"type": profile["type"], "address": profile["address"],
                                     "username": profile["username"]}
+            self.client_password_fallback = password
             prefs_store.delete_secret("client_password")
         self.save_prefs()
         self.tool_busy = "client"
@@ -1030,8 +1034,8 @@ class Backend(QObject):
             return
         password = str(o.get("password") or "")
         saved = self._client_state()
-        if not password and saved["has_password"] and o.get("address") == saved["address"]:
-            password = prefs_store.load_secret("client_password")
+        if not password and o.get("address") == saved["address"]:
+            password = self._client_password()
         profile = {"type": o.get("type"), "address": str(o.get("address") or "").strip(),
                    "username": str(o.get("username") or "").strip(), "password": password}
         try:
@@ -1041,18 +1045,28 @@ class Backend(QObject):
             return
         self.prefs["client"] = {"type": profile["type"], "address": profile["address"],
                                 "username": profile["username"], "remember": True}
-        try:
-            if password:
-                prefs_store.store_secret("client_password", password)
-        except OSError as exc:
-            self.log(f"Mot de passe du client non mémorisé : {exc.__class__.__name__}", "warn")
+        self._remember_client_password(password)
         self.save_prefs()
         self.emit("client_state", client=self._client_state())
         self.toast(f"Connexion à {outils.CLIENT_TYPES.get(str(profile['type']), 'votre client')} mémorisée.", "ok")
 
+    def _remember_client_password(self, password: str) -> None:
+        """Le coffre du système peut refuser d'écrire : la connexion reste alors
+        utilisable pour la session, au lieu de redemander sans fin."""
+        self.client_password_fallback = password
+
+        if not password:
+            return
+
+        try:
+            prefs_store.store_secret("client_password", password)
+        except OSError as exc:
+            self.log(f"Mot de passe du client gardé pour cette session seulement : {exc.__class__.__name__}", "warn")
+
     @Slot()
     def clientForget(self) -> None:  # noqa: N802
         self.prefs.pop("client", None)
+        self.client_password_fallback = ""
         prefs_store.delete_secret("client_password")
         self.save_prefs()
         self.emit("client_state", client=self._client_state())
@@ -1112,13 +1126,13 @@ class Backend(QObject):
         profile = {}
         if method in {"rutorrent", "qbittorrent"}:
             saved = self._client_state()
-            if saved["type"] != method or not saved["has_password"]:
+            if saved["type"] != method or not saved["configured"]:
                 self.emit("alert", title="Client BitTorrent non connecté",
                           message="Mémorisez d'abord la connexion avec « Connecter le client maintenant », "
                                   "sous le choix de la méthode.")
                 return
             profile = {"type": method, "address": saved["address"], "username": saved["username"],
-                       "password": prefs_store.load_secret("client_password"),
+                       "password": self._client_password(),
                        "source_path": str(options.get("client_source") or "").strip()}
         self.create_cancel.clear()
         self.creating = True
