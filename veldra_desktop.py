@@ -993,6 +993,10 @@ class Backend(QObject):
             self.client_password_fallback = password
             prefs_store.delete_secret("client_password")
         self.save_prefs()
+        # L'envoi memorise la connexion sans le dire a l'interface : la fenetre
+        # de creation croyait alors n'avoir aucun client et redemandait de se
+        # connecter, alors que le moteur, lui, l'avait deja.
+        self.emit("client_state", client=self._client_state(), quiet=True)
         self.tool_busy = "client"
         self._refresh()
         name = outils.CLIENT_TYPES.get(str(profile["type"]), "client")
