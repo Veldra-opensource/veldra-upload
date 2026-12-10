@@ -5,6 +5,15 @@
  * l'objet `backend` (voir veldra_desktop.py). */
 "use strict";
 
+/**
+ * Le mode guidé n'est pas livré : il lui manque trop de ce que le bureau
+ * sait faire, et une version incomplète coûte plus à ses utilisateurs
+ * qu'elle ne leur épargne. Le travail continue sur la branche `mode-guide` ;
+ * ici, tout ce qui y mène est éteint, code compris — passer ce drapeau à
+ * `true` le rallume d'un bloc.
+ */
+const GUIDE_LIVRE = false;
+
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const esc = (text) => String(text ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -124,7 +133,7 @@ function showScreen(name) {
     if (name === "guide") renderGuide();
     document.body.classList.toggle("on-login", name === "login");
     document.body.classList.toggle("on-guide", name === "guide");
-    $("#task-guide").hidden = name !== "desk" || S.ui_mode !== "expert";
+    $("#task-guide").hidden = !GUIDE_LIVRE || name !== "desk" || S.ui_mode !== "expert";
     if (name === "desk" && !ui.explorer.path) openDir(S.explorer_path);
     if (name !== "desk") closeSiteWindow();
     refreshChip();
@@ -1469,7 +1478,7 @@ function openStartMenu(anchor) {
         ? `<b>${esc(ui.username)}</b>${esc(hostOf(ui.site))}` : `<b>Hors ligne</b>Simulation : rien n'est envoyé`;
     $("#menu-logout").innerHTML = ui.connected ? `${icon("logout")}Se déconnecter` : `${icon("logout")}Se connecter`;
     // Proposer de revenir au guide n'a de sens que depuis le bureau.
-    $("#menu-guide").hidden = ui.screen === "guide";
+    $("#menu-guide").hidden = !GUIDE_LIVRE || ui.screen === "guide";
     menu.hidden = false;
     if (anchor) anchor.classList.add("is-on");
 }
@@ -2098,7 +2107,8 @@ const G = { phase: "open", busy: "", progress: 0, label: "", summary: null };
 /** Accord simple : « 1 fichier analysé », « 3 fichiers analysés ». */
 function plural(n, one, many) { return `${n} ${n > 1 ? many : one}`; }
 
-function homeScreen() { return S.ui_mode === "expert" ? "desk" : "guide"; }
+
+function homeScreen() { return (GUIDE_LIVRE && S.ui_mode !== "expert") ? "guide" : "desk"; }
 
 function enterGuide(reset = true) {
     if (reset) { G.phase = ui.order.length ? "report" : "open"; G.summary = null; }

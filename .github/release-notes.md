@@ -1,3 +1,8 @@
+## Veldra Upload 2.2.0
+
+- **Le mode guidé n'est plus proposé.** Il lui manque encore trop de ce que le bureau sait faire — réglages, outils, corrections manuelles — et une version incomplète coûte plus à ses utilisateurs qu'elle ne leur épargne. L'application s'ouvre donc toujours sur le bureau. Le travail continue à part et reviendra quand il tiendra la comparaison.
+- Toutes les corrections des versions 2.1.16 à 2.1.24 sont conservées : connexion au client mémorisable sans dossier analysé, adresse acceptée sans « https:// », client présélectionné selon la méthode de création, avancement du calcul par ruTorrent.
+
 ## Veldra Upload 2.1.24
 
 - **Un mode guidé, pour ne plus se demander par où commencer.** L'application s'ouvre sur une seule question : « Ouvrez le dossier à publier. » Vous y mettez tout ce que vous voulez envoyer, films, séries, n'importe quel mélange, et Veldra se charge du reste — il lit les vidéos, met les titres aux normes, crée les .torrent, cherche la fiche et l'affiche, choisit la catégorie, puis met en seed après l'envoi.
