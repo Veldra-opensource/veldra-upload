@@ -2031,10 +2031,16 @@ function onEvent(e) {
     case "client_state": {
         S.client = e.client;
         if (!S.client.type) { toast("Connexion au client oubliée.", "ok"); break; }
-        // Memorisee depuis la fenetre de creation : la refermer et reveiller
-        // le bouton « Aperçu avant création », qui l'attendait.
-        $$("#modal-host .modal").forEach((el) => { if (el.dataset.kind === "client") closeModal(el); });
+
+        // Les fenêtres ouvertes se remettent à jour : le bouton « Connecter le
+        // client » disparaît, l'aide passe au client désormais joignable.
         $$("#modal-host .modal").forEach((el) => el._sync?.());
+
+        // Un envoi en cours a sa propre fenêtre, qui affiche sa progression :
+        // on ne la referme pas sous ses pieds.
+        if (e.quiet) break;
+
+        $$("#modal-host .modal").forEach((el) => { if (el.dataset.kind === "client") closeModal(el); });
 
         // La connexion venait d'être demandée pour aller plus loin : reprendre
         // là où l'on en était, sinon l'écran reste muet et l'on croit que rien
@@ -2042,7 +2048,7 @@ function onEvent(e) {
         const creation = $$("#modal-host .modal").find((el) => el.dataset.kind === "create");
 
         if (creation && creation._go && creation._needsClient) creation._go(false);
-        if (ui.screen === "guide") renderGuide();
+
         break;
     }
     case "tool_started": case "tool_progress": case "tool_done": toolEvent(e); break;

@@ -1,10 +1,11 @@
-## Veldra Upload 2.1.20
+## Veldra Upload 2.1.21
 
 - **Un mode guidé, pour ne plus se demander par où commencer.** L'application s'ouvre sur une seule question : « Ouvrez le dossier à publier. » Vous y mettez tout ce que vous voulez envoyer, films, séries, n'importe quel mélange, et Veldra se charge du reste — il lit les vidéos, met les titres aux normes, crée les .torrent, cherche la fiche et l'affiche, choisit la catégorie, puis met en seed après l'envoi.
 - **Ce qui est fait d'un côté, ce qui reste de l'autre.** Une fois la préparation terminée, l'écran sépare ce que Veldra a fait tout seul de ce qu'il n'a pas pu deviner. Vous ne remplissez que ce dernier, une question à la fois, et les publications déjà prêtes peuvent partir sans attendre celles qui coincent.
 - **Le dossier peut être sur la seedbox.** Le mode guidé propose « Dossier sur la seedbox » quand elle est connectée, et de la connecter sinon — le bouton apparaît désormais dès la connexion, sans avoir à revenir en arrière.
 - **Un dossier sans .torrent n'est plus une impasse.** S'il contient vos fichiers vidéo, Veldra propose de les créer et enchaîne tout seul sur la préparation.
 - **Rien n'a disparu.** Le menu Veldra reste joignable depuis l'en-tête — paramètres, seedbox, thème, site, journal, mise à jour — et les réglages de l'analyse comme la création manuelle restent à portée de clic.
+- **Une connexion mémorisée par « Envoyer au client » est reconnue tout de suite.** Cette voie ne prévenait pas l'interface : la fenêtre de création croyait n'avoir aucun client et redemandait de se connecter, alors que le moteur l'avait déjà.
 - **L'aperçu s'ouvre tout seul après la connexion au client**, au lieu de laisser l'écran muet.
 - **L'adresse du client est acceptée sans « https:// »** : collée depuis le navigateur, elle était refusée et renvoyait à l'écran de connexion.
 - **La connexion au client mémorisée est reconnue même sans coffre système.** Elle n'était retenue que si Windows acceptait d'y enregistrer le mot de passe ; sinon la demande de connexion revenait sans fin et l'aperçu n'arrivait jamais. Un profil enregistré suffit désormais, et le mot de passe reste utilisable pour la session quand le coffre refuse.
