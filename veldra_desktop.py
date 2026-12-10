@@ -1113,8 +1113,9 @@ class Backend(QObject):
         if method in {"rutorrent", "qbittorrent"}:
             saved = self._client_state()
             if saved["type"] != method or not saved["has_password"]:
-                self.emit("alert", title="Connexion au client BitTorrent",
-                          message="Mémorisez d'abord la connexion au client choisi dans « Envoyer au client ».")
+                self.emit("alert", title="Client BitTorrent non connecté",
+                          message="Mémorisez d'abord la connexion avec « Connecter le client maintenant », "
+                                  "sous le choix de la méthode.")
                 return
             profile = {"type": method, "address": saved["address"], "username": saved["username"],
                        "password": prefs_store.load_secret("client_password"),

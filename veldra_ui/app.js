@@ -797,6 +797,15 @@ function createModal({ source = "", each = false, output = "", integral = false 
     sync();
     const go = async (withoutAnnounce) => {
         if (!["local", "audiobooks"].includes(method) && !sb.connected) { seedboxModal(); return; }
+
+        // Sans connexion mémorisée, la création sur la seedbox échouerait sur
+        // une alerte : autant ouvrir directement la fenêtre qui la règle.
+        const c = S.client || {};
+
+        if (["rutorrent", "qbittorrent"].includes(method) && (c.type !== method || !c.has_password)) {
+            clientModal();
+            return;
+        }
         const options = {
             method, source: $("#c-src").value.trim(), each: !m._integral && $("#c-each").checked, output: $("#c-out").value.trim(),
             client_source: $("#c-client-source", m).value.trim(),
