@@ -738,7 +738,6 @@ function createModal({ source = "", each = false, output = "", integral = false 
     if (ui.status.creating) { toast("Une création est déjà en cours.", "warn"); return; }
     const remote = isRemote(source);
     const sb = S.seedbox || {};
-    const ru = S.client?.type === "rutorrent" && S.client?.has_password;
     const methods = [["local", "Sur ce PC"], ["audiobooks", "Livres audio en lot"], ["qbittorrent", "Sur la seedbox avec qBittorrent"], ["seedbox", "Sur la seedbox (SFTP)"], ["rutorrent", "Sur la seedbox avec ruTorrent"]];
     const m = modal({
         wide: true,
@@ -757,6 +756,7 @@ function createModal({ source = "", each = false, output = "", integral = false 
         <div id="c-announce-row" hidden><label class="field"><span class="field__label">Adresse d'annonce (vous n'êtes pas connecté)</span><input class="input" id="c-announce" type="password" spellcheck="false" placeholder="https://…/announce"></label></div>
         <label class="field" id="c-client-source-row" hidden><span class="field__label">Chemin vu par qBittorrent (facultatif, pour Docker)</span><input class="input" id="c-client-source" spellcheck="false" placeholder="/downloads/Livre"></label>
         <p id="c-announce-note">${ui.connected ? "Adresse d'annonce : celle de votre compte (elle n'est jamais affichée)." : "Vous n'êtes pas connecté : le .torrent n'aura pas d'adresse d'annonce."}</p>
+        <button type="button" class="btn btn--ghost" id="c-client-setup" hidden>Connecter le client maintenant</button>
         <div id="c-progress" hidden><div class="bigbar"><i id="c-bar"></i></div><p id="c-text" style="margin-top:8px"></p></div>`,
         actions: [["Fermer", () => { if (m._creating) { send("createCancel"); return false; } }], ["Aperçu avant création", () => { go(false); return false; }, "primary"]],
     });
@@ -765,19 +765,23 @@ function createModal({ source = "", each = false, output = "", integral = false 
     $("#c-integral", m).onchange = () => { m._integral = $("#c-integral", m).checked; if (m._integral) $("#c-each", m).checked = false; };
     $("#c-each", m).onchange = () => { if ($("#c-each", m).checked) { $("#c-integral", m).checked = false; m._integral = false; } };
     let method = remote ? "seedbox" : "local";
-    const helps = {
+    const helps = () => ({
         local: "Les fichiers sont lus sur cet ordinateur.",
         audiobooks: "Sélectionnez la racine Audiobooks. Un torrent par dossier de livre, avec les chemins auteur et série conservés.",
-        qbittorrent: "Utilise la connexion qBittorrent mémorisée dans Envoyer au client et calcule le torrent sur la seedbox.",
+        qbittorrent: "Utilise votre connexion qBittorrent mémorisée et calcule le torrent sur la seedbox.",
         seedbox: sb.connected ? `Le .torrent est calculé en lisant les fichiers sur ${sb.label} : rien n'est téléchargé.` : "Connectez d'abord la seedbox (explorateur, à droite).",
-        rutorrent: ru ? "ruTorrent calcule le .torrent sur la Seedbox pour un fichier ou un dossier." : "Mémorisez d'abord votre connexion ruTorrent dans « Envoyer au client ».",
-    };
+        rutorrent: (S.client?.type === "rutorrent" && S.client?.has_password)
+            ? "ruTorrent calcule le .torrent sur la Seedbox pour un fichier ou un dossier."
+            : "Mémorisez d'abord votre connexion ruTorrent, ci-dessous.",
+    });
     const sync = () => {
         $$("#c-method button", m).forEach((b) => b.classList.toggle("is-on", b.dataset.m === method));
-        $("#c-method-help", m).textContent = helps[method];
+        $("#c-method-help", m).textContent = helps()[method];
         const local = ["local", "audiobooks"].includes(method);
         $("#c-each-row", m).hidden = method !== "local";
         $("#c-client-source-row", m).hidden = method !== "qbittorrent";
+        const c = S.client || {};
+        $("#c-client-setup", m).hidden = !(["rutorrent", "qbittorrent"].includes(method) && (c.type !== method || !c.has_password));
         $("#c-integral", m).closest("label").hidden = method === "audiobooks";
         $("#c-private-row", m).hidden = !local;
         $("#c-announce-row", m).hidden = local || ui.connected;
@@ -788,6 +792,8 @@ function createModal({ source = "", each = false, output = "", integral = false 
         if (local && isRemote($("#c-out", m).value)) $("#c-out", m).value = "";
     };
     $$("#c-method button", m).forEach((b) => b.onclick = () => { method = b.dataset.m; sync(); });
+    $("#c-client-setup", m).onclick = () => clientModal();
+    m._sync = sync;
     sync();
     const go = async (withoutAnnounce) => {
         if (!["local", "audiobooks"].includes(method) && !sb.connected) { seedboxModal(); return; }
@@ -960,20 +966,24 @@ function clientModal(onlyId) {
     const ready = rows.filter((r) => r.status === "ok" || r.status === "sent").map((r) => r.id);
     const readable = rows.filter((r) => r.editable).map((r) => r.id);
     const selected = onlyId ?? ui.selected;
-    if (!readable.length) { toast("Analysez d'abord un dossier de .torrent.", "warn"); return; }
+    // Sans dossier analyse, la fenetre sert encore a memoriser la connexion :
+    // creer un .torrent sur la seedbox l'exige avant tout envoi.
+    const setup = !readable.length;
     const c = S.client || {};
     const types = Object.entries(c.types || {}).map(([k, v]) => `<option value="${k}"${k === (c.type || "qbittorrent") ? " selected" : ""}>${esc(v)}</option>`).join("");
     const data = S.data_dir || "";
     const m = modal({
         wide: true,
-        title: "Envoyer au client BitTorrent",
-        body: `<p style="margin-top:0">Les .torrent sont ajoutés <strong>à l'arrêt</strong> dans votre client (sur ce PC ou sur la seedbox), pointés sur le dossier des données : il ne reste qu'à vérifier puis démarrer.</p>
-        <div class="segmented" id="k-scope">
+        title: setup ? "Connexion au client BitTorrent" : "Envoyer au client BitTorrent",
+        body: `<p style="margin-top:0">${setup
+            ? "Mémorisez ici l'accès à votre client (sur ce PC ou sur la seedbox). Il servira à envoyer les .torrent, et à les faire calculer par la seedbox."
+            : "Les .torrent sont ajoutés <strong>à l'arrêt</strong> dans votre client (sur ce PC ou sur la seedbox), pointés sur le dossier des données : il ne reste qu'à vérifier puis démarrer."}</p>
+        <div class="segmented" id="k-scope"${setup ? " hidden" : ""}>
             ${selected != null && ui.rows.get(selected)?.editable ? `<button type="button" data-s="one">Ligne sélectionnée</button>` : ""}
             <button type="button" data-s="ready">Les ${ready.length} prêt(s)</button>
             <button type="button" data-s="all">Tous les ${readable.length} lisibles</button>
         </div>
-        <button type="button" class="btn btn--ghost" id="k-content">Vérifier les fichiers à envoyer</button>
+        <button type="button" class="btn btn--ghost" id="k-content"${setup ? " hidden" : ""}>Vérifier les fichiers à envoyer</button>
         <div id="k-content-summary" class="field__help"></div>
         <div class="grid2">
             <label class="field"><span class="field__label">Client</span><select class="input" id="k-type">${types}</select></label>
@@ -983,8 +993,8 @@ function clientModal(onlyId) {
             <label class="field"><span class="field__label">Identifiant</span><input class="input" id="k-user" value="${esc(c.username || "")}" spellcheck="false"></label>
             <label class="field"><span class="field__label">Mot de passe</span><input class="input" id="k-pass" type="password" placeholder="${c.has_password ? "Mot de passe mémorisé" : ""}"></label>
         </div>
-        <label class="check"><input type="checkbox" id="k-auto" checked><span>Détecter automatiquement le dossier de chaque torrent</span></label>
-        <label class="field"><span class="field__label">Dossier des données, tel que le client le voit</span>
+        <label class="check"${setup ? " hidden" : ""}><input type="checkbox" id="k-auto" checked><span>Détecter automatiquement le dossier de chaque torrent</span></label>
+        <label class="field"${setup ? " hidden" : ""}><span class="field__label">Dossier des données, tel que le client le voit</span>
             <span class="inline-pick"><input class="input" id="k-folder" value="${esc(data)}" spellcheck="false"><button type="button" class="btn btn--ghost btn--sm" id="k-pick">Ce PC…</button><button type="button" class="btn btn--ghost btn--sm" id="k-remote">${icon("server")}Seedbox…</button></span>
             <span class="field__help">ruTorrent : copiez l'adresse de ruTorrent depuis votre navigateur. Un chemin de la seedbox est converti pour le client.</span></label>
         <label class="check"><input type="checkbox" id="k-remember"${c.remember ? " checked" : ""}><span>Mémoriser cette connexion <em>${esc(S.storage)}</em></span></label>
@@ -992,7 +1002,14 @@ function clientModal(onlyId) {
         actions: [
             ...(c.address ? [["Oublier la connexion", () => { send("clientForget"); }, "ghost left"]] : []),
             ["Fermer"],
-            ["Envoyer", () => {
+            ...(setup ? [["Mémoriser la connexion", () => {
+                send("clientSave", JSON.stringify({
+                    type: $("#k-type", m).value, address: $("#k-addr", m).value.trim(),
+                    username: $("#k-user", m).value.trim(), password: $("#k-pass", m).value,
+                }));
+                return false;
+            }, "primary"]] : []),
+            ...(setup ? [] : [["Envoyer", () => {
                 const ids = scope === "one" ? [selected] : scope === "ready" ? ready : readable;
                 if (!ids.length) { toast("Aucun torrent prêt : choisissez « Tous les lisibles ».", "warn"); return false; }
                 send("clientSend", JSON.stringify({
@@ -1000,10 +1017,11 @@ function clientModal(onlyId) {
                     password: $("#k-pass", m).value, folder: $("#k-folder", m).value.trim(), automatic: $("#k-auto", m).checked, remember: $("#k-remember", m).checked,
                 }));
                 return false;
-            }, "primary"],
+            }, "primary"]]),
         ],
     });
     m.dataset.kind = "client";
+    if (setup) { $("#k-remember", m).closest("label").hidden = true; }
     let scope = selected != null && onlyId != null ? "one" : "ready";
     const syncFolder = () => {
         const automatic = $("#k-auto", m).checked;
@@ -1998,7 +2016,16 @@ function onEvent(e) {
         break;
     }
     case "seedbox": seedboxEvent(e); break;
-    case "client_state": S.client = e.client; toast("Connexion au client oubliée.", "ok"); break;
+    case "client_state": {
+        S.client = e.client;
+        if (!S.client.type) { toast("Connexion au client oubliée.", "ok"); break; }
+        // Memorisee depuis la fenetre de creation : la refermer et reveiller
+        // le bouton « Aperçu avant création », qui l'attendait.
+        $$("#modal-host .modal").forEach((el) => { if (el.dataset.kind === "client") closeModal(el); });
+        $$("#modal-host .modal").forEach((el) => el._sync?.());
+        if (ui.screen === "guide") renderGuide();
+        break;
+    }
     case "tool_started": case "tool_progress": case "tool_done": toolEvent(e); break;
     case "confirm_quit":
         modal({
@@ -2169,9 +2196,10 @@ function guideOpenHtml() {
                    <span class="guide__hint">${esc(S.seedbox.label || "Seedbox")} connectée.</span>`
                 : `<button type="button" class="btn btn--ghost" id="g-seedbox">${icon("server")}Connecter une seedbox</button>
                    <span class="guide__hint">Pour publier depuis un serveur distant plutôt que depuis ce PC.</span>`}
-            <span class="guide__hint">${S.client?.type
-                ? `Client BitTorrent : ${esc((S.client.types || {})[S.client.type] || S.client.type)}.`
-                : "Aucun client BitTorrent connecté : il se règle à la fin, au moment de la mise en seed."}</span>
+            ${S.client?.type
+                ? `<span class="guide__hint">Client BitTorrent : ${esc((S.client.types || {})[S.client.type] || S.client.type)}.</span>`
+                : `<button type="button" class="btn btn--ghost" id="g-client">${icon("download")}Connecter un client BitTorrent</button>
+                   <span class="guide__hint">Pour la mise en seed, et pour faire calculer les .torrent par la seedbox.</span>`}
         </div>
         <div class="guide__card">
             <span class="guide__kicker">Veldra s'en occupe tout seul</span>
