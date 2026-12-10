@@ -298,6 +298,12 @@ class Backend(QObject):
             "seedbox": self._seedbox_state(),
             "client": self._client_state(),
             "has_node": bool(outils.node_executable(base_dir())),
+            # Mode d'affichage : « guide » pose une question à la fois et
+            # n'attend qu'un dossier ; « expert » ouvre l'interface complète,
+            # inchangee. Le guide est le defaut tant que rien n'a ete choisi :
+            # il s'adresse a celui qui ouvre l'application pour la premiere
+            # fois, et se desactive d'une case a cocher.
+            "ui_mode": p.get("ui_mode") if p.get("ui_mode") in ("guide", "expert") else "guide",
         }
         if not self.win.self_test:
             p["launched_before"] = True
@@ -319,7 +325,7 @@ class Backend(QObject):
         allowed = {
             "fullscreen_on_start", "show_hidden", "folder", "data_dir", "data_dir_manual", "csv", "seed_mode", "tmdb_mode",
             "visibility", "recursive", "limit", "explorer_path", "split", "auto_connect", "check_updates",
-            "theme", "pack_kind",
+            "theme", "pack_kind", "ui_mode",
         }
         if key not in allowed:
             return

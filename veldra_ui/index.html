@@ -178,6 +178,20 @@
   </div>
 </section>
 
+<!-- Mode guidé : un dossier, trois étapes. L'écran « desk » reste intact
+     derrière, accessible par le mode expert. -->
+<section class="screen guide" id="guide" hidden>
+  <header class="guide__top">
+    <span class="guide__brand">Publier des torrents</span>
+    <span class="grow"></span>
+    <span class="guide__who" id="g-who"></span>
+    <button class="link" id="g-expert">Mode expert</button>
+  </header>
+  <ol class="guide__steps" id="g-steps"></ol>
+  <main class="guide__main" id="g-main"></main>
+  <footer class="guide__foot" id="g-foot"></footer>
+</section>
+
 <!-- Bureau -->
 <section class="screen desk" id="desk" hidden>
   <div class="desk__split" id="split">
@@ -314,6 +328,7 @@
   <button role="menuitem" data-action="settings"><svg><use href="#i-settings"/></svg>Paramètres</button>
   <button role="menuitem" data-action="seedbox"><svg><use href="#i-server"/></svg><span id="menu-seedbox">Connecter une seedbox</span></button>
   <button role="menuitem" data-action="theme"><svg><use href="#i-theme"/></svg><span id="menu-theme">Thème clair</span></button>
+  <button role="menuitem" data-action="guide"><svg><use href="#i-spark"/></svg>Revenir au mode guidé</button>
   <button role="menuitem" data-action="help"><svg><use href="#i-help"/></svg>Mode d'emploi</button>
   <button role="menuitem" data-action="update"><svg><use href="#i-reload"/></svg>Rechercher une mise à jour</button>
   <button role="menuitem" data-action="about"><svg><use href="#i-spark"/></svg>À propos</button>

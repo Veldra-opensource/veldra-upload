@@ -106,7 +106,7 @@ function endBoot() {
     boot.classList.add("is-leaving");
     document.body.classList.remove("is-booting");
     setTimeout(() => boot.remove(), 700);
-    showScreen(ui.connected ? "desk" : "login");
+    showScreen(ui.connected ? homeScreen() : "login");
     if (S.first_run) {
         setTimeout(() => toast("Veldra Upload s'ouvre en grande fenêtre. Voulez-vous qu'il démarre en plein écran la prochaine fois ?", "info", [
             ["Oui, en plein écran", () => setPref("fullscreen_on_start", true, "Il démarrera en plein écran. Modifiable dans Paramètres.")],
@@ -119,7 +119,9 @@ function showScreen(name) {
     ui.screen = name;
     $("#login").hidden = name !== "login";
     $("#desk").hidden = name !== "desk";
+    $("#guide").hidden = name !== "guide";
     $("#taskbar").hidden = name !== "desk";
+    if (name === "guide") renderGuide();
     document.body.classList.toggle("on-login", name === "login");
     if (name === "desk" && !ui.explorer.path) openDir(S.explorer_path);
     if (name !== "desk") closeSiteWindow();
@@ -1417,7 +1419,8 @@ function wireTaskbar() {
 function closeMenu() { $("#start-menu").hidden = true; $("#start").classList.remove("is-on"); }
 
 function menuAction(action) {
-    if (action === "settings") settingsModal();
+    if (action === "guide") { setPref("ui_mode", "guide"); enterGuide(); }
+    else if (action === "settings") settingsModal();
     else if (action === "help") helpModal();
     else if (action === "seedbox") { if (S.seedbox?.connected) openDir(S.seedbox.home); else seedboxModal(); }
     else if (action === "theme") applyTheme(S.theme === "light" ? "dark" : "light", true);
@@ -1742,6 +1745,9 @@ function toast(message, level = "info", buttons = [], timeout = 5200) {
 /* ------------------------------------------------------------------ Événements */
 
 function onEvent(e) {
+    // Le mode guidé suit les mêmes événements que le bureau ; il en traite
+    // quelques-uns à sa façon et laisse passer tous les autres.
+    if (ui.screen === "guide" && guideEvent(e)) return;
     switch (e.type) {
     case "log": addLog(e); break;
     case "rename_event": renameEvent(e.event); break;
@@ -1798,7 +1804,7 @@ function onEvent(e) {
         modeLine();
         refreshChip();
         if (ui.bootDone && ui.screen === "login") {
-            showScreen("desk");
+            showScreen(homeScreen());
             toast(`Bienvenue ${e.username || ""}.`.replace(" .", "."), "ok");
         }
         if (e.blocked) toast(e.blocked, "warn", [], 9000);
@@ -1991,3 +1997,283 @@ function onEvent(e) {
     }
 }
 
+
+/* ------------------------------------------------------------- Mode guidé
+   Un dossier, trois étapes, une question à la fois.
+
+   Rien n'est réécrit ici : l'écran guidé appelle exactement les mêmes
+   fonctions que le bureau — `startScan`, `createModal`, `editRow`,
+   `publish` — et n'en change que la mise en scène. Le bureau reste
+   accessible à tout moment par le mode expert, sans rien perdre. */
+
+const G = { phase: "open", busy: "", progress: 0, label: "", summary: null };
+
+/** Accord simple : « 1 fichier analysé », « 3 fichiers analysés ». */
+function plural(n, one, many) { return `${n} ${n > 1 ? many : one}`; }
+
+function homeScreen() { return S.ui_mode === "expert" ? "desk" : "guide"; }
+
+function enterGuide(reset = true) {
+    if (reset) { G.phase = ui.order.length ? "report" : "open"; G.summary = null; }
+    showScreen("guide");
+}
+
+function guideCounts() {
+    const counts = { ready: 0, fix: 0, sent: 0, total: ui.order.length };
+    for (const id of ui.order) counts[rowBucket(ui.rows.get(id))] += 1;
+    return counts;
+}
+
+function guideQuestions() {
+    return ui.order.map((id) => ui.rows.get(id)).filter((row) => rowBucket(row) === "fix");
+}
+
+/** Événements traités à part en mode guidé. true = ne pas laisser passer. */
+function guideEvent(e) {
+    switch (e.type) {
+    case "scan_started":
+        ui.rows.clear(); ui.order = [];
+        setFolder(e.folder);
+        S.data_dir = e.data_dir;
+        ui.scanFolder = e.folder;
+        G.phase = "work"; G.busy = "scan"; G.progress = 4; G.label = "Lecture des fichiers…";
+        renderGuide();
+        return true;
+    case "scan_progress":
+        G.progress = Math.max(4, (100 * e.done) / Math.max(1, e.total));
+        G.label = `${e.done} fichier(s) sur ${e.total}`;
+        guideProgress();
+        return true;
+    case "rows": case "row_updated":
+        for (const row of (e.rows || [e.row])) {
+            if (!ui.rows.has(row.id)) ui.order.push(row.id);
+            ui.rows.set(row.id, row);
+        }
+        if (G.phase === "report") renderGuide();
+        return true;
+    case "scan_done":
+        G.busy = "";
+        // Aucun .torrent : le dossier contient sans doute les médias eux-mêmes.
+        // On propose de les créer plutôt que d'annoncer un échec.
+        G.phase = (!e.cancelled && e.total === 0 && ui.scanFolder) ? "create" : "report";
+        renderGuide();
+        return true;
+    case "create_done":
+        if (e.errors && e.errors.length) alertModal("Certains .torrent n'ont pas été créés", e.errors.join("\n"));
+        if (e.made) {
+            // On enchaîne sans demander : c'est tout l'intérêt du mode guidé.
+            startScan(e.output, { data_dir: e.data_parent || e.output, created_files: e.files || [], recursive: false });
+        } else {
+            G.phase = "open";
+            renderGuide();
+        }
+        return true;
+    case "publish_started":
+        G.phase = "work"; G.busy = "publish"; G.progress = 2; G.label = `0 sur ${e.total}`;
+        renderGuide();
+        return true;
+    case "publish_progress":
+        G.progress = (100 * (e.index - 1)) / Math.max(1, e.total);
+        G.label = `${e.index} sur ${e.total} : ${e.name}`;
+        guideProgress();
+        return true;
+    case "publish_done":
+        G.phase = "done";
+        G.summary = e;
+        renderGuide();
+        return true;
+    case "status":
+        // Laissé passer : le bureau tient ses propres boutons à jour, pour
+        // qu'un passage en mode expert ne trouve pas un écran figé.
+        ui.status = e;
+        if (G.phase === "report") guideFoot();
+        return false;
+    default:
+        return false;
+    }
+}
+
+function guideProgress() {
+    const bar = $("#g-progress i");
+    if (bar) bar.style.width = `${G.progress}%`;
+    const label = $("#g-label");
+    if (label) label.textContent = G.label;
+}
+
+function renderGuide() {
+    const who = $("#g-who");
+    if (who) {
+        who.textContent = ui.connected
+            ? `${ui.username || ""}${S.seedbox?.connected ? " · seedbox connectée" : ""}`
+            : "Hors ligne : simulation, rien n'est envoyé";
+    }
+    guideSteps();
+    const main = $("#g-main");
+    if (!main) return;
+    if (G.phase === "open") main.innerHTML = guideOpenHtml();
+    else if (G.phase === "work") main.innerHTML = guideWorkHtml();
+    else if (G.phase === "create") main.innerHTML = guideCreateHtml();
+    else if (G.phase === "done") main.innerHTML = guideDoneHtml();
+    else main.innerHTML = guideReportHtml();
+    guideFoot();
+    guideWire();
+}
+
+function guideSteps() {
+    const steps = $("#g-steps");
+    if (!steps) return;
+    const at = G.phase === "open" || G.phase === "create" ? 0 : G.phase === "done" ? 2 : 1;
+    const labels = ["Ouvrir", "Répondre", "Publier"];
+    steps.innerHTML = labels.map((label, i) =>
+        `${i ? `<li class="guide__bar" aria-hidden="true"></li>` : ""}<li class="guide__step${i === at ? " is-on" : i < at ? " is-done" : ""}">${i + 1} · ${label}</li>`).join("");
+}
+
+function guideOpenHtml() {
+    const faits = [
+        ["Lit chaque vidéo", "codec, langues, résolution"],
+        ["Renomme aux normes", "convention Veldra"],
+        ["Crée les .torrent", ""],
+        ["Trouve la fiche et l'affiche", ""],
+        ["Choisit la catégorie", ""],
+        ["Met en seed après l'envoi", ""],
+    ];
+    return `<div>
+            <h1 class="guide__title">Ouvrez le dossier à publier.</h1>
+            <p class="guide__lead">Mettez-y tout ce que vous voulez envoyer, films, séries, n'importe quel mélange. Veldra fait le reste et ne vous posera que les questions auxquelles il ne peut pas répondre seul.</p>
+        </div>
+        <button type="button" class="guide__drop" id="g-pick">
+            ${icon("folder")}
+            <b>Choisir le dossier…</b>
+            <span>${S.folder ? `Dernier dossier : ${esc(displayPath(S.folder))}` : "Veldra reconnaît les .torrent comme les fichiers vidéo"}</span>
+        </button>
+        <div class="guide__card">
+            <span class="guide__kicker">Veldra s'en occupe tout seul</span>
+            <div class="guide__auto">${faits.map(([label, note]) =>
+                `<span class="guide__line">${icon("check")}${esc(label)}${note ? `<em>${esc(note)}</em>` : ""}</span>`).join("")}</div>
+        </div>`;
+}
+
+function guideWorkHtml() {
+    return `<div>
+            <h1 class="guide__title">${G.busy === "publish" ? "Publication en cours…" : "Veldra prépare vos publications…"}</h1>
+            <p class="guide__lead">${G.busy === "publish" ? "Ne fermez pas la fenêtre." : "Lecture des fichiers, titres, fiches et catégories. Cela peut prendre une minute."}</p>
+        </div>
+        <div class="guide__card">
+            <div class="guide__progress" id="g-progress"><i style="width:${G.progress}%"></i></div>
+            <span class="guide__hint" id="g-label">${esc(G.label)}</span>
+        </div>`;
+}
+
+function guideCreateHtml() {
+    const name = displayPath(ui.scanFolder || S.folder || "");
+    return `<div>
+            <h1 class="guide__title">Aucun .torrent dans ce dossier.</h1>
+            <p class="guide__lead">Il contient sans doute vos fichiers vidéo. Veldra peut créer les .torrent pour vous, puis enchaîner tout seul sur la préparation.</p>
+        </div>
+        <div class="guide__card">
+            <span class="guide__kicker">Dossier choisi</span>
+            <span class="guide__hint">${esc(name)}</span>
+        </div>`;
+}
+
+function guideReportHtml() {
+    const c = guideCounts();
+    const questions = guideQuestions();
+    const faits = [
+        [plural(c.total, "fichier analysé", "fichiers analysés"), "titre, qualité, langues"],
+        [plural(c.ready, "publication prête", "publications prêtes"), "catégorie et attributs trouvés"],
+        [plural(c.sent, "déjà publiée", "déjà publiées"), ""],
+    ].filter((entry, i) => i !== 2 || c.sent);
+    return `<div>
+            <h1 class="guide__title">${questions.length ? `Tout est préparé. Il reste ${plural(questions.length, "question", "questions")}.` : "Tout est prêt."}</h1>
+            <p class="guide__lead">${c.ready ? `${plural(c.ready, "publication peut partir", "publications peuvent partir")} sans que vous touchiez à rien.` : "Aucune publication prête pour l'instant."}</p>
+        </div>
+        <div class="guide__grid">
+            <div class="guide__card">
+                <span class="guide__kicker">Fait pour vous — rien à vérifier</span>
+                ${faits.map(([label, note]) => `<span class="guide__line">${icon("check")}${esc(label)}${note ? `<em>${esc(note)}</em>` : ""}</span>`).join("")}
+            </div>
+            <div class="guide__card${questions.length ? " guide__card--todo" : ""}">
+                <span class="guide__kicker">${questions.length ? `À vous — ${plural(questions.length, "question", "questions")}` : "Rien à faire de votre côté"}</span>
+                ${questions.length ? questions.slice(0, 4).map((row) => `
+                    <div class="guide__q">
+                        <div><b>${esc(row.warning || "À compléter")}</b><small>${esc(row.title || row.file)}</small></div>
+                        <button type="button" class="btn btn--ghost btn--sm" data-fix="${esc(String(row.id))}">Répondre</button>
+                    </div>`).join("") + (questions.length > 4 ? `<span class="guide__hint">et ${plural(questions.length - 4, "autre", "autres")}…</span>` : "")
+                    : `<span class="guide__hint">Veldra n'a rien trouvé qui demande votre avis.</span>`}
+            </div>
+        </div>`;
+}
+
+function guideDoneHtml() {
+    const e = G.summary || {};
+    const c = guideCounts();
+    return `<div>
+            <h1 class="guide__title">${esc((e.summary || "Publication terminée").charAt(0).toUpperCase() + (e.summary || "Publication terminée").slice(1))}.</h1>
+            <p class="guide__lead">Vos publications sont en ligne et mises en seed. Vous n'avez plus rien à faire.</p>
+        </div>
+        <div class="guide__card">
+            <span class="guide__kicker">Ce qui s'est passé</span>
+            <div class="guide__stats">
+                <span class="guide__stat"><b>${c.sent}</b><span>envoyées</span></span>
+                <span class="guide__stat"><b>${c.ready}</b><span>encore prêtes</span></span>
+                <span class="guide__stat"><b>${c.fix}</b><span>à compléter</span></span>
+                <span class="guide__stat"><b>${c.total}</b><span>au total</span></span>
+            </div>
+            ${e.report ? `<span class="guide__hint">Rapport : ${esc(e.report)}</span>` : ""}
+        </div>`;
+}
+
+function guideFoot() {
+    const foot = $("#g-foot");
+    if (!foot) return;
+    const c = guideCounts();
+    const sendable = ui.status.sendable || 0;
+    if (G.phase === "open") {
+        foot.innerHTML = `<span class="guide__hint">Rien n'est envoyé tant que vous n'avez pas confirmé.</span>`;
+    } else if (G.phase === "work") {
+        foot.innerHTML = `<button type="button" class="btn btn--danger" id="g-stop">Arrêter</button>
+            <span class="grow"></span><span class="guide__hint">${esc(G.label)}</span>`;
+    } else if (G.phase === "create") {
+        foot.innerHTML = `<button type="button" class="btn btn--primary" id="g-create">Créer les .torrent</button>
+            <button type="button" class="btn btn--ghost" id="g-other">Choisir un autre dossier</button>
+            <span class="grow"></span><span class="guide__hint">Vos fichiers ne sont ni déplacés ni modifiés.</span>`;
+    } else if (G.phase === "done") {
+        foot.innerHTML = `<button type="button" class="btn btn--primary" id="g-again">Publier un autre dossier</button>
+            <span class="grow"></span><button type="button" class="link" id="g-journal">Journal</button>`;
+    } else {
+        const questions = guideQuestions();
+        foot.innerHTML = `${questions.length ? `<button type="button" class="btn btn--primary" id="g-answer">Répondre à la question 1</button>` : ""}
+            <button type="button" class="btn ${questions.length ? "btn--ghost" : "btn--primary"}" id="g-publish"${sendable ? "" : " disabled"}>
+                ${sendable ? `Publier ${plural(sendable, "torrent", "torrents")}` : "Rien à publier"}</button>
+            <span class="grow"></span>
+            <button type="button" class="link" id="g-other">Changer de dossier</button>`;
+    }
+}
+
+function guideWire() {
+    const on = (sel, fn) => { const el = $(sel); if (el) el.onclick = fn; };
+    on("#g-pick", async () => {
+        const chosen = await call("pickFolder", "Dossier à publier", S.folder || "");
+        if (chosen) { setFolder(chosen, true); startScan(chosen); }
+    });
+    on("#g-other", async () => {
+        const chosen = await call("pickFolder", "Dossier à publier", S.folder || "");
+        if (chosen) { setFolder(chosen, true); startScan(chosen); }
+    });
+    on("#g-create", () => {
+        const folder = ui.scanFolder || S.folder;
+        createModal({ source: folder, output: folder });
+    });
+    on("#g-stop", () => send(G.busy === "publish" ? "publishStop" : "scanCancel"));
+    on("#g-answer", () => { const first = guideQuestions()[0]; if (first) editRow(Number(first.id)); });
+    on("#g-publish", () => publish());
+    on("#g-again", () => { G.phase = "open"; renderGuide(); });
+    on("#g-journal", () => toggleJournal(true));
+    $$("#g-main [data-fix]").forEach((b) => { b.onclick = () => editRow(Number(b.dataset.fix)); });
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    const expert = $("#g-expert");
+    if (expert) expert.onclick = () => { setPref("ui_mode", "expert", "Mode expert. Le mode guidé revient par le menu Veldra."); showScreen("desk"); };
+});
