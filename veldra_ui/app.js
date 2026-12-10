@@ -124,6 +124,7 @@ function showScreen(name) {
     if (name === "guide") renderGuide();
     document.body.classList.toggle("on-login", name === "login");
     document.body.classList.toggle("on-guide", name === "guide");
+    $("#task-guide").hidden = name !== "desk" || S.ui_mode !== "expert";
     if (name === "desk" && !ui.explorer.path) openDir(S.explorer_path);
     if (name !== "desk") closeSiteWindow();
     refreshChip();
@@ -1404,6 +1405,10 @@ function wireTaskbar() {
     $("#task-upload").onclick = () => { closeSiteWindow(); $("#journal").hidden = true; };
     $("#task-site").onclick = () => (ui.siteWindow ? closeSiteWindow() : openSiteWindow());
     $("#task-log").onclick = () => toggleJournal();
+    // Le retour au guide vivait dans le menu Veldra : personne ne l'y
+    // trouvait. Il est maintenant sur la barre des tâches, visible en
+    // permanence tant qu'on est en mode expert.
+    $("#task-guide").onclick = () => { setPref("ui_mode", "guide"); enterGuide(); };
     $("#journal-close").onclick = () => toggleJournal(false);
     $("#sitewin-close").onclick = closeSiteWindow;
     $("#update-pill").onclick = () => ui.pendingUpdate && updateModal(ui.pendingUpdate);
@@ -2302,7 +2307,7 @@ function guideWire() {
 
 document.addEventListener("DOMContentLoaded", () => {
     const expert = $("#g-expert");
-    if (expert) expert.onclick = () => { setPref("ui_mode", "expert", "Mode expert. Le mode guidé revient par le menu Veldra."); showScreen("desk"); };
+    if (expert) expert.onclick = () => { setPref("ui_mode", "expert", "Mode expert. Le bouton « Mode guidé » de la barre des tâches vous ramène."); showScreen("desk"); };
     const menu = $("#g-menu");
     if (menu) menu.onclick = () => openStartMenu(menu);
 });
