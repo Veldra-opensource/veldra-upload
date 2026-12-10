@@ -669,6 +669,8 @@ select.input option { background: var(--panel-solid); }
 .guide__drop b { font-size: 17px; font-weight: 650; }
 .guide__drop span { font-size: 13.5px; color: var(--muted); }
 
+.guide__row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+
 .guide__card {
     background: var(--panel-solid);
     border: 1px solid var(--line);

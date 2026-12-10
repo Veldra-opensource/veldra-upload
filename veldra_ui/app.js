@@ -2154,6 +2154,13 @@ function guideOpenHtml() {
             <b>Choisir le dossier…</b>
             <span>${S.folder ? `Dernier dossier : ${esc(displayPath(S.folder))}` : "Veldra reconnaît les .torrent comme les fichiers vidéo"}</span>
         </button>
+        <div class="guide__row">
+            ${S.seedbox?.connected
+                ? `<button type="button" class="btn btn--ghost" id="g-remote">${icon("server")}Dossier sur la seedbox</button>
+                   <span class="guide__hint">${esc(S.seedbox.label || "Seedbox")} connectée.</span>`
+                : `<button type="button" class="btn btn--ghost" id="g-seedbox">${icon("server")}Connecter une seedbox</button>
+                   <span class="guide__hint">Pour publier depuis un serveur distant plutôt que depuis ce PC.</span>`}
+        </div>
         <div class="guide__card">
             <span class="guide__kicker">Veldra s'en occupe tout seul</span>
             <div class="guide__auto">${faits.map(([label, note]) =>
@@ -2282,6 +2289,13 @@ function guideWire() {
     on("#g-again", () => { G.phase = "open"; renderGuide(); });
     on("#g-journal", () => toggleJournal(true));
     on("#g-options", () => optionsModal());
+    on("#g-remote", async () => {
+        // Le dossier peut vivre sur la seedbox : sans ce choix, le mode guidé
+        // n'aurait servi qu'à ceux qui publient depuis leur propre disque.
+        const chosen = await pickRemote("Seedbox : dossier à publier", S.folder && isRemote(S.folder) ? S.folder : (S.seedbox?.home || ""));
+        if (chosen) { setFolder(chosen, true); startScan(chosen); }
+    });
+    on("#g-seedbox", () => seedboxModal());
     on("#g-hand", () => createModal({ source: S.folder || "", output: S.folder || "" }));
     $$("#g-main [data-fix]").forEach((b) => { b.onclick = () => editRow(Number(b.dataset.fix)); });
 }
