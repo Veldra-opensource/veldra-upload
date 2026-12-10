@@ -80,6 +80,10 @@ def create_pack(profile, source: str, announce: str, progress, *, expected_size:
             time.sleep(0.25)
         task = json.loads(request("_task", cmd="check", no=task_id))
         status = task.get("status") if isinstance(task, dict) else None
+        # Un calcul de plusieurs dizaines de minutes sans aucun signe donne
+        # l'impression d'une application figée : on prévient à chaque sondage,
+        # même quand ruTorrent ne dit rien de plus que « en cours ».
+        progress()
     check_cancel()
     if status in (-1, "-1"):
         raise ValueError("Le calcul continue peut-être sur la seedbox. Ouvrez la console ruTorrent.")

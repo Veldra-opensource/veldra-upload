@@ -85,6 +85,21 @@ def ui_dir() -> Path:
     return base / "veldra_ui"
 
 
+def _duree(secondes: int) -> str:
+    """Durée parlée : « 45 s », « 3 min 05 s », « 1 h 12 min »."""
+    if secondes < 60:
+        return f"{secondes} s"
+
+    minutes, reste = divmod(secondes, 60)
+
+    if minutes < 60:
+        return f"{minutes} min {reste:02d} s"
+
+    heures, minutes = divmod(minutes, 60)
+
+    return f"{heures} h {minutes:02d} min"
+
+
 def base_dir() -> Path:
     if getattr(sys, "frozen", False):
         return Path(sys.executable).resolve().parent
@@ -1158,7 +1173,7 @@ class Backend(QObject):
             pack = size is None
             if method == "qbittorrent":
                 import tempfile
-                self.queue.put(("create_progress", (1, 1, name + " (calcul par qBittorrent)", 0, 0)))
+                self.queue.put(("create_progress", (1, 1, name + " (calcul par qBittorrent)", 0, 0, "")))
                 client = core.seed.QBittorrent(profile["address"], profile["username"], profile["password"])
                 data = client.create_torrent(profile.get("source_path") or source, announce, cancel=self.create_cancel.is_set)
                 core.seed.check_cancel(self.create_cancel.is_set)
@@ -1170,10 +1185,18 @@ class Backend(QObject):
                         raise ValueError("Le torrent renvoyé par qBittorrent ne correspond pas à la demande.")
                 target = self.seedbox.save_torrent(destination, name, data)
             elif method == "rutorrent":
-                self.queue.put(("create_progress", (1, 1, name + " (calcul sur la seedbox par ruTorrent)", 0, 0)))
+                debut = time.monotonic()
+
+                def avance() -> None:
+                    ecoule = int(time.monotonic() - debut)
+                    self.queue.put(("create_progress", (
+                        1, 1, f"{name} (calcul sur la seedbox par ruTorrent)", 0, 0, _duree(ecoule),
+                    )))
+
+                avance()
                 data = outils.create_with_rutorrent(
                     {**profile, "address": profile["address"]}, outils.client_folder(outils.PREFIX + source, profile),
-                    announce, lambda: None, expected_size=size, cancel=self.create_cancel.is_set)
+                    announce, avance, expected_size=size, cancel=self.create_cancel.is_set)
                 core.seed.check_cancel(self.create_cancel.is_set)
                 target = self.seedbox.save_torrent(destination, name, data)
             else:
@@ -2237,10 +2260,14 @@ class Backend(QObject):
             self.emit("publish_done", summary=summary, stopped=stopped, report=str(report_path))
             self._refresh()
         elif kind == "create_progress":
-            index, count, name, done, total = payload
+            index, count, name, done, total, *reste = payload
+            # Sans taille connue — ruTorrent calcule sur la seedbox et ne la
+            # donne pas — un « 0 o / 0 o » laissait croire à un blocage.
+            attente = reste[0] if reste else ""
             self.emit("create_progress", index=index, count=count, name=name,
                       percent=int(1000 * done / total) / 10 if total else 0,
-                      text=f"{core.human_size(done)} / {core.human_size(total)}")
+                      busy=not total,
+                      text=attente or (f"{core.human_size(done)} / {core.human_size(total)}" if total else ""))
         elif kind == "create_done":
             made, errors, output, sources, library_root = payload
             self.creating = False
