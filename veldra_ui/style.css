@@ -669,6 +669,8 @@ select.input option { background: var(--panel-solid); }
 .guide__drop b { font-size: 17px; font-weight: 650; }
 .guide__drop span { font-size: 13.5px; color: var(--muted); }
 
+.guide__row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+
 .guide__card {
     background: var(--panel-solid);
     border: 1px solid var(--line);
@@ -723,3 +725,7 @@ select.input option { background: var(--panel-solid); }
 }
 
 .guide__hint { font-size: 13px; color: var(--muted); }
+
+/* Le menu Veldra est le même qu'au bureau ; en mode guidé il n'y a pas de
+   barre des tâches, il descend donc de l'en-tête. */
+body.on-guide .menu { top: calc(var(--titlebar) + 46px); bottom: auto; left: auto; right: 14px; }

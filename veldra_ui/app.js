@@ -123,6 +123,7 @@ function showScreen(name) {
     $("#taskbar").hidden = name !== "desk";
     if (name === "guide") renderGuide();
     document.body.classList.toggle("on-login", name === "login");
+    document.body.classList.toggle("on-guide", name === "guide");
     if (name === "desk" && !ui.explorer.path) openDir(S.explorer_path);
     if (name !== "desk") closeSiteWindow();
     refreshChip();
@@ -152,7 +153,7 @@ function wireWindow() {
     new ResizeObserver(() => syncSite()).observe(document.body);
     window.addEventListener("resize", syncSite);
     document.addEventListener("mousedown", (e) => {
-        if (!e.target.closest("#start-menu, #start")) closeMenu();
+        if (!e.target.closest("#start-menu, #start, #g-menu")) closeMenu();
         if (!e.target.closest("#ctx")) $("#ctx").hidden = true;
     });
 }
@@ -1398,15 +1399,7 @@ function revealInExplorer(path) {
 /* ---------------------------------------------------------- Barre des tâches */
 
 function wireTaskbar() {
-    $("#start").onclick = () => {
-        const menu = $("#start-menu");
-        if (!menu.hidden) { closeMenu(); return; }
-        $("#menu-who").innerHTML = ui.connected
-            ? `<b>${esc(ui.username)}</b>${esc(hostOf(ui.site))}` : `<b>Hors ligne</b>Simulation : rien n'est envoyé`;
-        $("#menu-logout").innerHTML = ui.connected ? `${icon("logout")}Se déconnecter` : `${icon("logout")}Se connecter`;
-        menu.hidden = false;
-        $("#start").classList.add("is-on");
-    };
+    $("#start").onclick = () => openStartMenu($("#start"));
     $$("#start-menu [data-action]").forEach((b) => b.onclick = () => { closeMenu(); menuAction(b.dataset.action); });
     $("#task-upload").onclick = () => { closeSiteWindow(); $("#journal").hidden = true; };
     $("#task-site").onclick = () => (ui.siteWindow ? closeSiteWindow() : openSiteWindow());
@@ -1418,8 +1411,23 @@ function wireTaskbar() {
 
 function closeMenu() { $("#start-menu").hidden = true; $("#start").classList.remove("is-on"); }
 
+/** Ouvre le menu Veldra, d'où qu'on l'appelle (barre des tâches ou guide). */
+function openStartMenu(anchor) {
+    const menu = $("#start-menu");
+    if (!menu.hidden) { closeMenu(); return; }
+    $("#menu-who").innerHTML = ui.connected
+        ? `<b>${esc(ui.username)}</b>${esc(hostOf(ui.site))}` : `<b>Hors ligne</b>Simulation : rien n'est envoyé`;
+    $("#menu-logout").innerHTML = ui.connected ? `${icon("logout")}Se déconnecter` : `${icon("logout")}Se connecter`;
+    // Proposer de revenir au guide n'a de sens que depuis le bureau.
+    $("#menu-guide").hidden = ui.screen === "guide";
+    menu.hidden = false;
+    if (anchor) anchor.classList.add("is-on");
+}
+
 function menuAction(action) {
     if (action === "guide") { setPref("ui_mode", "guide"); enterGuide(); }
+    else if (action === "site") openSiteWindow();
+    else if (action === "journal") toggleJournal(true);
     else if (action === "settings") settingsModal();
     else if (action === "help") helpModal();
     else if (action === "seedbox") { if (S.seedbox?.connected) openDir(S.seedbox.home); else seedboxModal(); }
@@ -2146,6 +2154,13 @@ function guideOpenHtml() {
             <b>Choisir le dossier…</b>
             <span>${S.folder ? `Dernier dossier : ${esc(displayPath(S.folder))}` : "Veldra reconnaît les .torrent comme les fichiers vidéo"}</span>
         </button>
+        <div class="guide__row">
+            ${S.seedbox?.connected
+                ? `<button type="button" class="btn btn--ghost" id="g-remote">${icon("server")}Dossier sur la seedbox</button>
+                   <span class="guide__hint">${esc(S.seedbox.label || "Seedbox")} connectée.</span>`
+                : `<button type="button" class="btn btn--ghost" id="g-seedbox">${icon("server")}Connecter une seedbox</button>
+                   <span class="guide__hint">Pour publier depuis un serveur distant plutôt que depuis ce PC.</span>`}
+        </div>
         <div class="guide__card">
             <span class="guide__kicker">Veldra s'en occupe tout seul</span>
             <div class="guide__auto">${faits.map(([label, note]) =>
@@ -2230,7 +2245,9 @@ function guideFoot() {
     const c = guideCounts();
     const sendable = ui.status.sendable || 0;
     if (G.phase === "open") {
-        foot.innerHTML = `<span class="guide__hint">Rien n'est envoyé tant que vous n'avez pas confirmé.</span>`;
+        foot.innerHTML = `<span class="guide__hint">Rien n'est envoyé tant que vous n'avez pas confirmé.</span>
+            <span class="grow"></span>
+            <button type="button" class="link" id="g-hand">Créer un .torrent à la main</button>`;
     } else if (G.phase === "work") {
         foot.innerHTML = `<button type="button" class="btn btn--danger" id="g-stop">Arrêter</button>
             <span class="grow"></span><span class="guide__hint">${esc(G.label)}</span>`;
@@ -2247,6 +2264,7 @@ function guideFoot() {
             <button type="button" class="btn ${questions.length ? "btn--ghost" : "btn--primary"}" id="g-publish"${sendable ? "" : " disabled"}>
                 ${sendable ? `Publier ${plural(sendable, "torrent", "torrents")}` : "Rien à publier"}</button>
             <span class="grow"></span>
+            <button type="button" class="link" id="g-options">Réglages de l'analyse</button>
             <button type="button" class="link" id="g-other">Changer de dossier</button>`;
     }
 }
@@ -2270,10 +2288,21 @@ function guideWire() {
     on("#g-publish", () => publish());
     on("#g-again", () => { G.phase = "open"; renderGuide(); });
     on("#g-journal", () => toggleJournal(true));
+    on("#g-options", () => optionsModal());
+    on("#g-remote", async () => {
+        // Le dossier peut vivre sur la seedbox : sans ce choix, le mode guidé
+        // n'aurait servi qu'à ceux qui publient depuis leur propre disque.
+        const chosen = await pickRemote("Seedbox : dossier à publier", S.folder && isRemote(S.folder) ? S.folder : (S.seedbox?.home || ""));
+        if (chosen) { setFolder(chosen, true); startScan(chosen); }
+    });
+    on("#g-seedbox", () => seedboxModal());
+    on("#g-hand", () => createModal({ source: S.folder || "", output: S.folder || "" }));
     $$("#g-main [data-fix]").forEach((b) => { b.onclick = () => editRow(Number(b.dataset.fix)); });
 }
 
 document.addEventListener("DOMContentLoaded", () => {
     const expert = $("#g-expert");
     if (expert) expert.onclick = () => { setPref("ui_mode", "expert", "Mode expert. Le mode guidé revient par le menu Veldra."); showScreen("desk"); };
+    const menu = $("#g-menu");
+    if (menu) menu.onclick = () => openStartMenu(menu);
 });
