@@ -2169,6 +2169,9 @@ function guideOpenHtml() {
                    <span class="guide__hint">${esc(S.seedbox.label || "Seedbox")} connectée.</span>`
                 : `<button type="button" class="btn btn--ghost" id="g-seedbox">${icon("server")}Connecter une seedbox</button>
                    <span class="guide__hint">Pour publier depuis un serveur distant plutôt que depuis ce PC.</span>`}
+            <span class="guide__hint">${S.client?.type
+                ? `Client BitTorrent : ${esc((S.client.types || {})[S.client.type] || S.client.type)}.`
+                : "Aucun client BitTorrent connecté : il se règle à la fin, au moment de la mise en seed."}</span>
         </div>
         <div class="guide__card">
             <span class="guide__kicker">Veldra s'en occupe tout seul</span>
@@ -2266,6 +2269,7 @@ function guideFoot() {
             <span class="grow"></span><span class="guide__hint">Vos fichiers ne sont ni déplacés ni modifiés.</span>`;
     } else if (G.phase === "done") {
         foot.innerHTML = `<button type="button" class="btn btn--primary" id="g-again">Publier un autre dossier</button>
+            <button type="button" class="btn btn--ghost" id="g-client">${S.client?.type ? "Envoyer au client" : "Connecter un client BitTorrent"}</button>
             <span class="grow"></span><button type="button" class="link" id="g-journal">Journal</button>`;
     } else {
         const questions = guideQuestions();
@@ -2273,6 +2277,7 @@ function guideFoot() {
             <button type="button" class="btn ${questions.length ? "btn--ghost" : "btn--primary"}" id="g-publish"${sendable ? "" : " disabled"}>
                 ${sendable ? `Publier ${plural(sendable, "torrent", "torrents")}` : "Rien à publier"}</button>
             <span class="grow"></span>
+            <button type="button" class="link" id="g-client">${S.client?.type ? "Envoyer au client" : "Connecter un client BitTorrent"}</button>
             <button type="button" class="link" id="g-options">Réglages de l'analyse</button>
             <button type="button" class="link" id="g-other">Changer de dossier</button>`;
     }
@@ -2305,6 +2310,7 @@ function guideWire() {
         if (chosen) { setFolder(chosen, true); startScan(chosen); }
     });
     on("#g-seedbox", () => seedboxModal());
+    on("#g-client", () => clientModal());
     on("#g-hand", () => createModal({ source: S.folder || "", output: S.folder || "" }));
     $$("#g-main [data-fix]").forEach((b) => { b.onclick = () => editRow(Number(b.dataset.fix)); });
 }
